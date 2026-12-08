@@ -1,4 +1,8 @@
-name: Lint
+name: Lint and test
+
+# Runs on GitHub (primary) and on Forgejo Actions runners (fallback). Lua
+# tooling is installed natively instead of via the tests/lint Docker image,
+# because container-based Forgejo runners have no Docker CLI.
 
 on:
   push:
@@ -6,28 +10,24 @@ on:
   workflow_dispatch:
 
 jobs:
-  luacheck:
+  check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out
+        uses: actions/checkout@v7
 
-      - name: Build lint image
+      - name: Install Lua 5.1, luacheck and busted
         run: |
-          REPO_NAME="${GITHUB_REPOSITORY##*/}"
-          IMAGE="$(echo "$REPO_NAME" | tr '[:upper:]' '[:lower:]')-luacheck:5.1"
-          echo "LUACHECK_IMAGE=$IMAGE" >> "$GITHUB_ENV"
-          docker build -t "$IMAGE" -f tests/lint/Dockerfile tests/lint
+          SUDO=""
+          if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
+          $SUDO apt-get update -qq
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            lua5.1 liblua5.1-0-dev luarocks build-essential unzip
+          $SUDO luarocks --lua-version=5.1 install luacheck
+          $SUDO luarocks --lua-version=5.1 install busted
 
       - name: Run luacheck
-        # luacheck exits 1 for warnings-only, 2+ for actual errors (e.g.
-        # syntax errors). Only fail the build on real errors — known,
-        # accepted warnings shouldn't turn every run red.
-        run: |
-          set +e
-          docker run --rm -v "$PWD":/addon:ro "$LUACHECK_IMAGE" .
-          code=$?
-          set -e
-          echo "luacheck exit code: $code"
-          if [ "$code" -ge 2 ]; then
-            exit 1
-          fi
+        run: luacheck .
+
+      - name: Run busted
+        run: busted --lua=lua5.1 tests/spec

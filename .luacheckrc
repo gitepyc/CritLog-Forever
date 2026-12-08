@@ -1,4 +1,4 @@
--- Luacheck config for CritLog.
+-- Luacheck config for CritLog Forever.
 --
 -- WoW's client runs Lua 5.1 with a sandboxed standard library plus its own
 -- large C API. Rather than importing a generic multi-thousand-entry globals
@@ -9,19 +9,26 @@ stds.wow = {
     read_globals = {
         -- WoW client API used by the addon modules
         "CreateFrame",
-        "CombatLogGetCurrentEventInfo",
         "PlaySoundFile",
         "GetTime", -- cooldown gate for the Mage Table/Healthstone ritual sounds
-        "UnitBuff", -- live Feign Death detection (see Core/CombatLog.lua's hasFeignDeathBuff)
-        "UnitClass", -- class/role-based death-sound matching
-        "UnitClassification",
         "UnitGUID",
-        "UnitGroupRolesAssigned", -- class/role-based death-sound matching
-        "UnitInParty",
-        "UnitInRaid",
-        "UnitIsPlayer", -- excludes NPCs from the dps/tank/heal death-sound role checks
-        "UnitLevel",
+        "UnitName",
+        "UnitIsUnit",
+        "UnitGroupRolesAssigned", -- role-based death-sound matching
+        "UnitIsDeadOrGhost", -- Core/Deaths.lua
+        "UnitIsFeignDeath",
+        "IsInRaid",
+        "GetNumGroupMembers",
+        "GetNumSubgroupMembers",
+        "InCombatLockdown",
         "tContains",
+        -- Core/DamageMeter.lua: fight highscores from the damage meter
+        "C_DamageMeter",
+        "C_Spell",
+        "C_Timer",
+        "Enum",
+        -- Core/UnitCombat.lua: crit splash font
+        "STANDARD_TEXT_FONT",
         -- UI/MainPanel.lua: whisper-target autocomplete for the Highscore
         -- List's "Whisper to" box - online friends, Battle.net friends
         -- currently playing WoW, and online guild members
@@ -33,7 +40,6 @@ stds.wow = {
         "GetGuildRosterInfo",
         "GetAddOnMetadata",
         "C_AddOns",
-        "C_NamePlate",
         -- UI/Shared.lua: parent frame for the standalone options panels
         "UIParent",
         -- UI/Shared.lua: registers panels so Escape closes them
@@ -57,7 +63,7 @@ stds.wow = {
         "IsAddOnLoaded",
         -- UI/Shared.lua: greys out combat-log-only dropdown rows
         "UIDropDownMenu_DisableDropDown",
-        -- Events.lua: detects clients that block the combat log for addons
+        -- Midnight API: values the client keeps secret from addons
         "issecretvalue",
         "TitanPanelButton_OnClick",
         "TitanPanelButton_UpdateButton",
@@ -77,7 +83,7 @@ stds.wow = {
 
 std = "lua51+wow"
 
--- Long hard-coded name/boss lists are one-liners by nature; wrapping them
+-- Long hard-coded name lists are one-liners by nature; wrapping them
 -- would hurt readability more than it helps.
 max_line_length = false
 
@@ -88,26 +94,31 @@ self = false
 
 globals = {
     "SlashCmdList",
-    -- Every module contributes fields/methods to these two shared tables
-    -- (the addon namespace and its SavedVariables), so both need to be
-    -- mutable everywhere, not just in the one file that first creates them.
-    "CritLog",
-    "CritLogDB",
+    -- SavedVariables, written by every module. The addon namespace itself
+    -- is the private `...` table, not a global.
+    "CritLogForeverDB",
     -- UI/TitanButton.lua: registry.buttonTextFunction/tooltipTextFunction
     -- must be global function name strings (Titan calls _G[name]()), not
     -- local functions or CritLog.* table fields - see the reference
     -- implementation this is modeled on (TitanCritLine.lua's tcl_* globals).
-    "CritLogTitan_GetButtonText",
-    "CritLogTitan_GetTooltipText",
-    "CritLogTitan_MenuGenerator",
+    "CritLogForeverTitan_GetButtonText",
+    "CritLogForeverTitan_GetTooltipText",
+    "CritLogForeverTitan_MenuGenerator",
 }
 
 files["Commands.lua"] = {
     -- Slash-command names are required globals under Blizzard's convention.
     globals = {
-        "SLASH_CRITLOG1",
-        "SLASH_CRITLOG2",
+        "SLASH_CRITLOGFOREVER1",
+        "SLASH_CRITLOGFOREVER2",
     },
+}
+
+-- busted specs run outside the client and load the addon files with a
+-- stub namespace.
+files["tests/spec/**"] = {
+    std = "+busted",
+    globals = { "CritLogForeverDB" },
 }
 
 exclude_files = {

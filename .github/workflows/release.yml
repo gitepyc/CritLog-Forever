@@ -1,5 +1,9 @@
 name: Package and release
 
+# GitHub is the primary release target. On Forgejo the job only runs when
+# the repository variable FORGEJO_RELEASE is set to "true", so a tag that
+# reaches both forges through the mirror is released once.
+
 on:
   push:
     tags:
@@ -8,57 +12,99 @@ on:
 
 jobs:
   release:
+    if: github.server_url == 'https://github.com' || vars.FORGEJO_RELEASE == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Clone project
+      - name: Check out (full history)
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Package and release
-        uses: BigWigsMods/packager@v2
-
-      # packager's manual-changelog (.pkgmeta) dumps the entire CHANGELOG.md
-      # into the release body it just created. Overwrites that body with
-      # just this tag's own section (header incl. date/compare-link,
-      # stripped, via cliff.toml).
-      - name: Format release notes
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install tools
         run: |
-          TAG="${{ github.ref_name }}"
-          REPO="${{ github.repository }}"
-
-          # SemVer: a tag with a `-` (0.8.8-dev.1) is a prerelease, a plain
-          # tag (0.8.8) is a real release.
-          PRERELEASE=false
-          case "$TAG" in
-            *-*) PRERELEASE=true ;;
+          SUDO=""
+          if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
+          $SUDO apt-get update -qq
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            curl ca-certificates jq zip unzip
+          GIT_CLIFF_VERSION=2.14.2
+          case "$(uname -m)" in
+            x86_64) ARCH=x86_64 ;;
+            aarch64 | arm64) ARCH=aarch64 ;;
+            *) echo "unsupported architecture $(uname -m)" >&2; exit 1 ;;
           esac
+          curl -fsSL "https://github.com/orhun/git-cliff/releases/download/v${GIT_CLIFF_VERSION}/git-cliff-${GIT_CLIFF_VERSION}-${ARCH}-unknown-linux-musl.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/git-cliff-${GIT_CLIFF_VERSION}" >> "$GITHUB_PATH"
 
-          # Explicit commit range (everything since the last real tag) for
-          # prereleases and real releases alike, never `--current`: with
-          # cliff.toml's ignore_tags, git-cliff's tag-boundary detection
-          # breaks as soon as any -dev.N tag still exists inside the range
-          # (empty notes for a real release, an error for a prerelease).
-          # A real release's range naturally includes every -dev.N iteration
-          # folded into it (see CONTRIBUTING.md).
+      - name: Build zip
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/BigWigsMods/packager/master/release.sh -o "$RUNNER_TEMP/release.sh"
+          # -d: build only, the upload happens below for both forges
+          bash "$RUNNER_TEMP/release.sh" -d -r "$PWD/.release"
+          ls -l .release
+
+      - name: Generate release notes
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          # Range since the last real release, so a release includes every
+          # -dev.N iteration folded into it (see CONTRIBUTING.md).
           PREV_TAG=$(git describe --tags --abbrev=0 --exclude '*-*' "$TAG^" 2>/dev/null || true)
-          docker run --rm -v "$PWD":/repo -w /repo orhunp/git-cliff:latest \
-            --config cliff.toml "${PREV_TAG:+$PREV_TAG..}$TAG" --strip header -o release-notes.md
-
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="$PREV_TAG..$TAG"
+          else
+            RANGE="$(git rev-list --max-parents=0 "$TAG" | tail -n 1)..$TAG"
+          fi
+          git-cliff --config cliff.toml "$RANGE" --strip header -o release-notes.md
           MAX_CHARS=4000
           if [ "$(wc -c < release-notes.md)" -gt "$MAX_CHARS" ]; then
             head -c "$MAX_CHARS" release-notes.md > release-notes.trunc.md
-            printf '\n\n…truncated - see the full changelog: %s/blob/main/CHANGELOG.md\n' \
-              "${{ github.server_url }}/${{ github.repository }}" >> release-notes.trunc.md
+            printf '\n\n...truncated - see CHANGELOG.md in the repository.\n' >> release-notes.trunc.md
             mv release-notes.trunc.md release-notes.md
           fi
 
-          gh release edit "$TAG" --notes-file release-notes.md --repo "$REPO" \
-            --prerelease="$PRERELEASE" --latest="$([ "$PRERELEASE" = true ] && echo false || echo true)"
-          rm -f release-notes.md
+      - name: Create release and upload zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          PRERELEASE=false
+          case "$TAG" in *-*) PRERELEASE=true ;; esac
+
+          ZIP=$(find .release -maxdepth 1 -name "*.zip" | head -n 1)
+          [ -f "$ZIP" ] || { echo "no zip built" >&2; exit 1; }
+
+          if [ "${GITHUB_SERVER_URL}" = "https://github.com" ]; then
+            API="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+            UPLOAD="https://uploads.github.com/repos/${GITHUB_REPOSITORY}"
+          else
+            API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
+            UPLOAD="$API"
+          fi
+
+          BODY=$(jq -n --arg tag "$TAG" --arg name "$TAG" --rawfile body release-notes.md \
+            --argjson pre "$PRERELEASE" \
+            '{tag_name:$tag, name:$name, body:$body, draft:false, prerelease:$pre}')
+
+          RESP=$(curl -fsS -X POST "$API/releases" \
+            -H "Authorization: token ${GITHUB_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY")
+          ID=$(echo "$RESP" | jq -r '.id')
+          [ -n "$ID" ] && [ "$ID" != "null" ] || { echo "release creation failed" >&2; exit 1; }
+
+          NAME=$(basename "$ZIP")
+          if [ "${GITHUB_SERVER_URL}" = "https://github.com" ]; then
+            curl -fsS -X POST "$UPLOAD/releases/$ID/assets?name=$NAME" \
+              -H "Authorization: token ${GITHUB_TOKEN}" \
+              -H "Content-Type: application/zip" \
+              --data-binary @"$ZIP" >/dev/null
+          else
+            curl -fsS -X POST "$UPLOAD/releases/$ID/assets?name=$NAME" \
+              -H "Authorization: token ${GITHUB_TOKEN}" \
+              -F "attachment=@$ZIP" >/dev/null
+          fi
+          echo "Release $TAG created with asset $NAME"
