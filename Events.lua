@@ -1,39 +1,56 @@
+local _, CritLog = ...
+
 -- Retail moved IsAddOnLoaded to C_AddOns.IsAddOnLoaded; fall back to the
 -- older global for clients that don't have C_AddOns yet.
 local isAddOnLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
 
 local frame = CreateFrame("Frame")
 
--- Retail since Midnight (12.0) and WoW Forever block the combat log for
--- addons: registering COMBAT_LOG_EVENT_UNFILTERED raises
--- ADDON_ACTION_FORBIDDEN, and its payload is secret values that can't be
--- compared. `issecretvalue` only exists on those clients, so its presence
--- marks them. There CritLog skips the combat log entirely and keeps only
--- the features driven by other events (ready check, rolls, chat triggers).
-CritLog.combatLogRestricted = issecretvalue ~= nil
+-- WoW Forever blocks the combat log for addons (registering
+-- COMBAT_LOG_EVENT_UNFILTERED raises ADDON_ACTION_FORBIDDEN). Features
+-- that only the combat log could drive (aura sounds, white-hit/xtreme
+-- crits, killing blows, level filter) stay greyed out in the options -
+-- see UI/Shared.lua's needsCombatLog handling.
+CritLog.combatLogRestricted = true
 
-if not CritLog.combatLogRestricted then
-    frame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-end
 frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("READY_CHECK")
 frame:RegisterEvent("CHAT_MSG_RAID_LEADER")
 frame:RegisterEvent("CHAT_MSG_RAID")
 frame:RegisterEvent("CHAT_MSG_PARTY")
 frame:RegisterEvent("CHAT_MSG_GUILD")
 frame:RegisterEvent("CHAT_MSG_SYSTEM")
+frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("UNIT_COMBAT")
+frame:RegisterEvent("UNIT_HEALTH")
+frame:RegisterEvent("UNIT_FLAGS")
+frame:RegisterEvent("GROUP_ROSTER_UPDATE")
+frame:RegisterEvent("PLAYER_DEAD")
+frame:RegisterEvent("ENCOUNTER_END")
+-- Newer client event: registering an unknown event raises an error, so a
+-- client without it just skips it.
+pcall(frame.RegisterEvent, frame, "DAMAGE_METER_RESET")
+
+-- Nothing runs before SavedVariables are loaded and SetDefaults ran: an
+-- early UNIT_HEALTH would otherwise index a nil CritLogForeverDB.
+local ready = false
 
 frame:SetScript("OnEvent", function(_, event, ...)
-    CritLog[event](CritLog, ...)
+    if event == "PLAYER_LOGIN" then
+        ready = true
+    end
+    if ready then
+        CritLog[event](CritLog, ...)
+    end
 end)
 
 function CritLog:PLAYER_LOGIN()
     self:SetDefaults()
     self:PrintCritLogs()
 
-    if self.combatLogRestricted then
-        print("CritLog: this client blocks the combat log for addons - crit highscores, death, aura and killing-blow features are unavailable. Ready check, roll and chat sounds still work.")
-    end
+    print("CritLog Forever: fight highscores come from the built-in damage meter; crit sounds and splash from hits on your target.")
 
     -- Optional TitanPanel status-bar button (UI/TitanButton.lua), gated
     -- here so it's completely inert when Titan isn't installed.
@@ -42,8 +59,49 @@ function CritLog:PLAYER_LOGIN()
     end
 end
 
+function CritLog:PLAYER_ENTERING_WORLD(isInitialLogin)
+    if isInitialLogin then
+        self.DamageMeter.NewEpoch()
+    end
+    self.Deaths.Baseline()
+end
+
+function CritLog:DAMAGE_METER_RESET()
+    self.DamageMeter.NewEpoch()
+end
+
+function CritLog:PLAYER_REGEN_DISABLED()
+    self.DamageMeter.OnCombatStart()
+    self.UnitCombat.OnCombatStart()
+end
+
+function CritLog:PLAYER_REGEN_ENABLED()
+    self.DamageMeter.StartRead()
+end
+
+function CritLog:UNIT_HEALTH(unit)
+    self.Deaths.OnUnitChanged(unit)
+end
+
+function CritLog:UNIT_FLAGS(unit)
+    self.Deaths.OnUnitChanged(unit)
+end
+
+function CritLog:GROUP_ROSTER_UPDATE()
+    self.Deaths.Baseline()
+end
+
+function CritLog:PLAYER_DEAD()
+    self.Deaths.OnPlayerDead()
+end
+
+function CritLog:ENCOUNTER_END(_, encounterName, _, _, success)
+    self.Deaths.OnEncounterEnd(success)
+    self.DamageMeter.OnEncounterEnd(encounterName, success, self.UnitCombat.fightCrits)
+end
+
 function CritLog:READY_CHECK()
-    if CritLogDB.ReadySoundFlag then
+    if CritLogForeverDB.ReadySoundFlag then
         self:PlaySound(self.Constants.sounds.readyCheck)
     end
 end

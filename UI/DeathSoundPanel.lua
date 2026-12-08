@@ -1,18 +1,14 @@
+local _, CritLog = ...
+
 -- Death Sounds panel, opened via the "Death Sounds..." button on the
 -- Sound Settings panel.
 local DEATH_CHECKBOXES = {
     { field = "PlayerSoundFlag", label = "Player death sound", sound = "playerDeath",
       hint = "Plays when you yourself die." },
-    -- Plain checkbox, not a detection-mode dropdown: the hardcoded boss
-    -- name list (Core/Constants.lua's bosses.english/german) is gone - it
-    -- was still the original Burning Crusade roster and matched nothing
-    -- in Classic Era/SoD, so "Roster"/"Both" on this row never actually
-    -- did anything beyond what "Role" already did alone. Live `worldboss`
-    -- classification is now the only signal, on or off.
     { field = "BossSoundFlag", label = "Boss death sound", sound = "bossDeath",
-      hint = "Plays on a live boss-level-mob classification (raid bosses, outdoor world bosses, and other level-60 raid encounters)." },
+      hint = "Plays when a boss encounter ends with a kill." },
     -- These three (unlike PlayerSoundFlag/BossSoundFlag above) can be
-    -- driven by the live role detection in Core/CombatLog.lua
+    -- driven by the live role detection in Core/Deaths.lua
     -- (isAssignedDps, isAssignedTank, isAssignedHealer), the hardcoded
     -- name roster, both, or neither - a dropdown instead of a checkbox.
     -- Setting all three to "None" is equivalent to a shared master
@@ -27,12 +23,8 @@ local DEATH_CHECKBOXES = {
     { field = "TankDetectionMode", label = "Tank death sound", sound = "tankDeath",
       options = CritLog.Constants.detectionModes,
       hint = "Role: assigned Tank role." },
-    -- Field renamed HealDetectionMode (was PriestDetectionMode - see
-    -- Persistence/Database.lua's migratePriestToHeal) once the live check
-    -- stopped being Priest-specific: it now reads the assigned raid
-    -- Healer role (isAssignedHealer, same pattern as Tank), not class - a
-    -- Holy Paladin/Resto Druid/Resto Shaman death counts the same as a
-    -- Priest's.
+    -- Reads the assigned Healer role (isAssignedHealer, same pattern as
+    -- Tank), not class.
     { field = "HealDetectionMode", label = "Healer death sound", sound = "healDeath",
       options = CritLog.Constants.detectionModes,
       hint = "Role: assigned Healer role." },
@@ -46,13 +38,13 @@ local DEATH_CHECKBOXES = {
 local deathSoundFrame
 
 local function buildDeathSoundFrame()
-    local f = CritLog.UI.createPanelFrame("CritLogDeathSoundFrame", "CritLog Death Sounds", 420, 420)
+    local f = CritLog.UI.createPanelFrame("CritLogForeverDeathSoundFrame", "CritLog Death Sounds", 420, 420)
     -- Offset from center so it doesn't perfectly overlap the main panel or
     -- Sound Settings when several are open at once.
     f:SetPoint("CENTER", UIParent, "CENTER", 260, -60)
     -- Closes its own child (Roster Settings) when it closes.
     f:HookScript("OnHide", function()
-        CritLog.UI.closeChildPanels({ "CritLogRosterFrame" })
+        CritLog.UI.closeChildPanels({ "CritLogForeverRosterFrame" })
     end)
 
     local heading = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")

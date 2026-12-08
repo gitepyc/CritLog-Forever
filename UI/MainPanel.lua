@@ -1,24 +1,14 @@
--- Main options panel (/cl options): crit-tracking behavior that isn't about
+local _, CritLog = ...
+
+-- Main options panel (/clf options): crit-tracking behavior that isn't about
 -- sound at all, plus buttons into the Sound Settings/Help panels and the
 -- Highscore List popup.
 --
--- LevelFilterFlag/LevelDiffThreshold (see Core/Filters.lua's
--- passesLevelFilter): a checkbox for whether the filter applies at all,
--- plus a slider for how many levels below you a target may be before its
--- crit doesn't count. Two separate controls, not one slider whose minimum
--- doubles as "off", for the same reason MasterSoundFlag gates every other
--- sound toggle separately. One-directional on purpose: a crit against a
--- tougher-than-you enemy is never filtered out.
-local CRIT_CHECKBOXES = {
-    { field = "LevelFilterFlag", needsCombatLog = true, label = "Enable level filter",
-      hint = "Off: counts highscores from enemies of any level." },
-    { field = "LevelDiffThreshold", needsCombatLog = true, label = "Max levels below you", slider = { min = 1, max = 20, step = 1 },
-      hint = "How far below your level a target may be and still count. Boss-level mobs always count regardless." },
-}
-
-local BOSS_KILL_CHECKBOX = {
-    { field = "BossKillFlag", needsCombatLog = true, label = "Boss killing-blow chat message",
-      hint = "Announces in chat who landed the killing blow on a boss-level mob." },
+local FIGHT_CHECKBOXES = {
+    { field = "CritSplashFlag", label = "Crit splash on screen",
+      hint = "Big \"CRIT\" text for every crit on your target. In a group this includes other players' crits on it." },
+    { field = "FightSummaryFlag", label = "Boss fight summary in chat",
+      hint = "After a boss kill: your damage, DPS, healing and the crits on your target." },
 }
 
 -- On the main panel directly rather than in Sound Settings, since muting
@@ -28,20 +18,18 @@ local MASTER_SOUND_CHECKBOX = {
       hint = "Mutes every CritLog sound without changing individual sound settings." },
 }
 
--- Separate from CRIT_CHECKBOXES and rendered smaller (`indent = true`,
+-- Separate from FIGHT_CHECKBOXES and rendered smaller (`indent = true`,
 -- see UI/Shared.lua's buildToggleRows), since this is only useful for
 -- troubleshooting and shouldn't sit at the same visual weight as the
--- level filter.
+-- options above.
 local DEBUG_CHECKBOX = {
     { field = "DebugFlag", label = "Debug mode (diagnostic chat output)", indent = true,
       hint = "Prints diagnostic chat messages for troubleshooting." },
 }
 
--- Fixed display order for the three highscore categories -
--- CritLog.Constants.recordKinds/CritLogDB.records are both keyed by name,
--- not ordered, and both this panel and the highscore list popup need the
--- same consistent order.
-local RECORD_ORDER = { "damage", "whiteHit", "heal" }
+-- Fixed display order for the highscore categories, shared with
+-- Commands.lua's chat printout.
+local RECORD_ORDER = CritLog.Constants.recordOrder
 
 -- Created lazily, not at load time - nothing needs either frame to exist
 -- before the player asks for it.
@@ -51,7 +39,7 @@ local highscoreListFrame
 -- Every highscore-deleting action needs a confirmation dialog, so a
 -- single misclick can't lose a category's highscores instantly. Registered
 -- once at file scope, the standard StaticPopupDialogs convention.
-StaticPopupDialogs["CRITLOG_RESET_ALL_HIGHSCORES"] = {
+StaticPopupDialogs["CRITLOGFOREVER_RESET_ALL_HIGHSCORES"] = {
     text = "Delete ALL highscore entries in every category? This cannot be undone.",
     button1 = "DELETE ALL",
     button2 = "Cancel",
@@ -65,12 +53,12 @@ StaticPopupDialogs["CRITLOG_RESET_ALL_HIGHSCORES"] = {
     preferredIndex = 3,
 }
 
--- Same confirmation pattern as CRITLOG_RESET_ALL_HIGHSCORES above and
--- UI/Shared.lua's CRITLOG_RESET_CATEGORY. text_arg1 is the formatted
+-- Same confirmation pattern as CRITLOGFOREVER_RESET_ALL_HIGHSCORES above and
+-- UI/Shared.lua's CRITLOGFOREVER_RESET_CATEGORY. text_arg1 is the formatted
 -- record line, computed at click time in createDeleteEntryButton below,
 -- so the dialog shows exactly which entry is about to go even if the
 -- list shifted since the button was created.
-StaticPopupDialogs["CRITLOG_DELETE_ENTRY"] = {
+StaticPopupDialogs["CRITLOGFOREVER_DELETE_ENTRY"] = {
     text = "Delete this highscore entry?\n%s",
     button1 = "Delete",
     button2 = "Cancel",
@@ -96,7 +84,7 @@ local function createDeleteEntryButton(parent, kind, index)
     button:SetNormalFontObject("GameFontNormalSmall")
     button:SetHighlightFontObject("GameFontHighlightSmall")
     button:SetScript("OnClick", function()
-        CritLog.UI.showConfirmation("CRITLOG_DELETE_ENTRY", CritLog.Records.formatRecordText(kind, index), nil, { kind = kind, index = index })
+        CritLog.UI.showConfirmation("CRITLOGFOREVER_DELETE_ENTRY", CritLog.Records.formatRecordText(kind, index), nil, { kind = kind, index = index })
     end)
     return button
 end
@@ -109,7 +97,7 @@ end
 -- Party/Raid/Guild/Whisper.
 local function postHighscores(channel, whisperTarget)
     for _, kind in ipairs(RECORD_ORDER) do
-        if CritLogDB.records[kind][1] then
+        if CritLogForeverDB.records[kind][1] then
             if channel == "FOR_ME" then
                 print(CritLog.Records.formatRecordTextColored(kind, 1))
             elseif channel == "WHISPER" then
@@ -179,7 +167,7 @@ local function createPostRow(f, anchor)
     -- Same "-16 nudge" reasoning as UI/Shared.lua's createDropdownRow -
     -- UIDropDownMenuTemplate's clickable texture extends left of the
     -- frame's own edge.
-    local dropdown = CreateFrame("Frame", "CritLogPostChannelDropdown", f, "UIDropDownMenuTemplate")
+    local dropdown = CreateFrame("Frame", "CritLogForeverPostChannelDropdown", f, "UIDropDownMenuTemplate")
     dropdown:SetPoint("LEFT", label, "RIGHT", 8, 0)
     UIDropDownMenu_SetWidth(dropdown, 90)
 
@@ -199,10 +187,10 @@ local function createPostRow(f, anchor)
     whisperBox:SetAutoFocus(false)
     whisperBox:SetMaxLetters(30)
     whisperBox:SetPoint("LEFT", whisperLabel, "RIGHT", 8, 0)
-    whisperBox:SetText(CritLogDB.PostWhisperTarget or "")
+    whisperBox:SetText(CritLogForeverDB.PostWhisperTarget or "")
     whisperBox:SetScript("OnEnterPressed", whisperBox.ClearFocus)
     whisperBox:SetScript("OnEditFocusLost", function(self)
-        CritLogDB.PostWhisperTarget = self:GetText()
+        CritLogForeverDB.PostWhisperTarget = self:GetText()
     end)
 
     -- Inline autocomplete, browser-address-bar style: the best whisper
@@ -236,7 +224,7 @@ local function createPostRow(f, anchor)
     end)
 
     local function updateWhisperRowVisibility()
-        if CritLogDB.PostChannel == "WHISPER" then
+        if CritLogForeverDB.PostChannel == "WHISPER" then
             whisperLabel:Show()
             whisperBox:Show()
         else
@@ -266,9 +254,9 @@ local function createPostRow(f, anchor)
             local info = UIDropDownMenu_CreateInfo()
             info.text = option.label
             info.value = option.value
-            info.checked = (CritLogDB.PostChannel == option.value)
+            info.checked = (CritLogForeverDB.PostChannel == option.value)
             info.func = function()
-                CritLogDB.PostChannel = option.value
+                CritLogForeverDB.PostChannel = option.value
                 UIDropDownMenu_SetText(dropdown, option.label)
                 updateWhisperRowVisibility()
                 CloseDropDownMenus()
@@ -278,14 +266,14 @@ local function createPostRow(f, anchor)
     end)
 
     for _, option in ipairs(CritLog.Constants.postChannels) do
-        if option.value == CritLogDB.PostChannel then
+        if option.value == CritLogForeverDB.PostChannel then
             UIDropDownMenu_SetText(dropdown, option.label)
         end
     end
     updateWhisperRowVisibility()
 
     postButton:SetScript("OnClick", function()
-        postHighscores(CritLogDB.PostChannel, CritLogDB.PostWhisperTarget)
+        postHighscores(CritLogForeverDB.PostChannel, CritLogForeverDB.PostWhisperTarget)
     end)
 
     return whisperLabel
@@ -298,7 +286,7 @@ local COLUMN_X = { rank = 14, amount = 50, ability = 110, target = 250 }
 
 local function createColumnHeaderRow(f)
     local labels = {}
-    for column, text in pairs({ rank = "#", amount = "Amount", ability = "Ability", target = "Target" }) do
+    for column, text in pairs({ rank = "#", amount = "Amount", ability = "Top spell", target = "Fight" }) do
         local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         label:SetText(text)
         labels[column] = label
@@ -369,9 +357,9 @@ end
 -- category growing into its final position as entries accumulate.
 --
 -- Only the top Constants.maxDisplayEntries are ever shown, even though up
--- to Constants.maxTrackedEntries can be stored (see Persistence/
--- Database.lua's AddRecord) - deleting a visible entry doesn't need a
--- brand new crit to refill it, the next-best tracked entry shifts into
+-- to Constants.maxTrackedEntries can be stored (see Core/
+-- Records.lua's upsertFightRecord) - deleting a visible entry doesn't need a
+-- brand new fight to refill it, the next-best tracked entry shifts into
 -- view on the next refresh.
 local function layoutHighscoreList(f)
     local previous = f.heading
@@ -386,7 +374,7 @@ local function layoutHighscoreList(f)
         end
         previous = headers.rank
 
-        local list = CritLogDB.records[kind]
+        local list = CritLogForeverDB.records[kind]
 
         for index = 1, CritLog.Constants.maxDisplayEntries do
             local row = getOrCreateHighscoreRow(f, kind, index)
@@ -413,13 +401,13 @@ local function layoutHighscoreList(f)
                 row.rankText:SetText(Records.colored(Records.NORMAL_COLOR, index.."."))
 
                 row.amountText:SetPoint("TOPLEFT", row.rankText, "TOPLEFT", COLUMN_X.amount - COLUMN_X.rank, 0)
-                row.amountText:SetText(Records.colored(Records.amountColor(entry.amount), tostring(entry.amount)))
+                row.amountText:SetText(Records.colored(Records.amountColor(entry.amount, Records.scaleFor(kind)), tostring(entry.amount)))
                 -- Bold via an outline flag (no inline bold escape code
                 -- exists) only works here, not on the combined summary
                 -- lines elsewhere, since this column is its own dedicated
                 -- FontString containing only the amount.
                 local path, size = row.amountText:GetFont()
-                row.amountText:SetFont(path, size, Records.isExtremeAmount(entry.amount) and "THICKOUTLINE" or "")
+                row.amountText:SetFont(path, size, Records.isExtremeAmount(entry.amount, Records.scaleFor(kind)) and "THICKOUTLINE" or "")
                 row.amountText:Show()
 
                 row.abilityText:SetPoint("TOPLEFT", row.rankText, "TOPLEFT", COLUMN_X.ability - COLUMN_X.rank, 0)
@@ -445,7 +433,7 @@ end
 -- Sized for the worst case (Constants.maxDisplayEntries rows in every
 -- category at once) so it never overflows.
 local function buildHighscoreListFrame()
-    local f = CritLog.UI.createPanelFrame("CritLogHighscoreListFrame", "CritLog Highscore List", 460, 540)
+    local f = CritLog.UI.createPanelFrame("CritLogForeverHighscoreListFrame", "CritLog Highscore List", 460, 540)
     -- Opens to the left of center, mirroring the sound panel opening to the
     -- right, so both can be open next to the main panel at once.
     f:SetPoint("CENTER", UIParent, "CENTER", -260, 0)
@@ -461,7 +449,7 @@ local function buildHighscoreListFrame()
     resetAllButton:SetHighlightFontObject("GameFontHighlightSmall")
     resetAllButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -28)
     resetAllButton:SetScript("OnClick", function()
-        CritLog.UI.showConfirmation("CRITLOG_RESET_ALL_HIGHSCORES")
+        CritLog.UI.showConfirmation("CRITLOGFOREVER_RESET_ALL_HIGHSCORES")
     end)
 
     CritLog.UI.createCloseButton(f)
@@ -488,7 +476,7 @@ local function buildHighscoreListFrame()
 end
 
 local function buildFrame()
-    local f = CritLog.UI.createPanelFrame("CritLogOptionsFrame", "CritLog Options", 470, 530)
+    local f = CritLog.UI.createPanelFrame("CritLogForeverOptionsFrame", "CritLog Forever Options", 470, 530)
     f:SetPoint("CENTER")
     -- Closing this panel closes its own sub-windows too - direct children
     -- are Sound Settings, Help, and the Highscore List popup; Sound
@@ -499,9 +487,9 @@ local function buildFrame()
     -- Escape-stack bookkeeping) still runs, not replaced.
     f:HookScript("OnHide", function()
         CritLog.UI.closeChildPanels({
-            "CritLogSoundOptionsFrame",
-            "CritLogHelpFrame",
-            "CritLogHighscoreListFrame",
+            "CritLogForeverSoundOptionsFrame",
+            "CritLogForeverHelpFrame",
+            "CritLogForeverHighscoreListFrame",
         })
     end)
 
@@ -518,14 +506,14 @@ local function buildFrame()
     dacReset:SetPoint("TOP", f.dacText, "TOP", 0, 0)
     dacReset:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 
-    f.whcText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    CritLog.UI.anchorBelow(f.whcText, f.dacText)
-    local whcReset = CritLog.UI.createResetButton(f, "whiteHit", "Reset all")
-    whcReset:SetPoint("TOP", f.whcText, "TOP", 0, 0)
-    whcReset:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+    f.bossDpsText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    CritLog.UI.anchorBelow(f.bossDpsText, f.dacText)
+    local bossDpsReset = CritLog.UI.createResetButton(f, "bossDps", "Reset all")
+    bossDpsReset:SetPoint("TOP", f.bossDpsText, "TOP", 0, 0)
+    bossDpsReset:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 
     f.hacText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    CritLog.UI.anchorBelow(f.hacText, f.whcText)
+    CritLog.UI.anchorBelow(f.hacText, f.bossDpsText)
     local hacReset = CritLog.UI.createResetButton(f, "heal", "Reset all")
     hacReset:SetPoint("TOP", f.hacText, "TOP", 0, 0)
     hacReset:SetPoint("RIGHT", f, "RIGHT", -14, 0)
@@ -546,24 +534,15 @@ local function buildFrame()
 
     f.versionText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     CritLog.UI.anchorBelow(f.versionText, infoHeading, 8)
-    f.versionText:SetText("CritLog version: "..CritLog.version)
+    f.versionText:SetText("CritLog Forever version: "..CritLog.version)
 
     local infoAnchor = f.versionText
-    if CritLog.combatLogRestricted then
-        local limitedText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        CritLog.UI.anchorBelow(limitedText, f.versionText, 6)
-        limitedText:SetTextColor(1, 0.5, 0)
-        limitedText:SetText("Limited mode: this client blocks the combat log")
-        infoAnchor = limitedText
-        f:SetHeight(f:GetHeight() + 20)
-    end
 
     local togglesHeading = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     CritLog.UI.anchorBelow(togglesHeading, infoAnchor, 16)
     togglesHeading:SetText("Options")
 
-    local lastAnchor = CritLog.UI.buildToggleRows(f, CRIT_CHECKBOXES, togglesHeading)
-    lastAnchor = CritLog.UI.buildToggleRows(f, BOSS_KILL_CHECKBOX, lastAnchor)
+    local lastAnchor = CritLog.UI.buildToggleRows(f, FIGHT_CHECKBOXES, togglesHeading)
     lastAnchor = CritLog.UI.buildToggleRows(f, MASTER_SOUND_CHECKBOX, lastAnchor)
 
     local soundButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -598,7 +577,7 @@ end
 CritLog.UI.registerRefresh(function()
     if frame then
         frame.dacText:SetText(CritLog.Records.formatRecordTextColored("damage", 1))
-        frame.whcText:SetText(CritLog.Records.formatRecordTextColored("whiteHit", 1))
+        frame.bossDpsText:SetText(CritLog.Records.formatRecordTextColored("bossDps", 1))
         frame.hacText:SetText(CritLog.Records.formatRecordTextColored("heal", 1))
     end
 

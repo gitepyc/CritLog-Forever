@@ -1,22 +1,24 @@
+local _, CritLog = ...
+
 local function toggle(field, enabledMessage, disabledMessage)
-    CritLogDB[field] = not CritLogDB[field]
-    if CritLogDB[field] then
-        print(enabledMessage.." ("..tostring(CritLogDB[field])..")")
+    CritLogForeverDB[field] = not CritLogForeverDB[field]
+    if CritLogForeverDB[field] then
+        print(enabledMessage.." ("..tostring(CritLogForeverDB[field])..")")
     else
-        print(disabledMessage.." ("..tostring(CritLogDB[field])..")")
+        print(disabledMessage.." ("..tostring(CritLogForeverDB[field])..")")
     end
 end
 
 -- DPS/tank/heal death sounds are a 4-way mode (Core/Constants.lua's
 -- detectionModes), not a plain flag - this command only flips between
 -- off ("none") and the default ("both"). For "experimental"/"roster"
--- only, use `/cl options` -> Sound Settings -> Death Sounds.
+-- only, use `/clf options` -> Sound Settings -> Death Sounds.
 local function toggleDetectionMode(field, label)
-    if CritLogDB[field] == "none" then
-        CritLogDB[field] = "both"
-        print("CritLog "..label.." On (both) - see /cl options for Role/Roster only")
+    if CritLogForeverDB[field] == "none" then
+        CritLogForeverDB[field] = "both"
+        print("CritLog "..label.." On (both) - see /clf options for Role/Roster only")
     else
-        CritLogDB[field] = "none"
+        CritLogForeverDB[field] = "none"
         print("CritLog "..label.." Off (none)")
     end
 end
@@ -40,65 +42,59 @@ local function printHelp()
 end
 
 local function printConfig()
-    print("/cl level: "..tostring(CritLogDB.LevelFilterFlag).." (max "..tostring(CritLogDB.LevelDiffThreshold).." levels below you)")
-    print("/cl mute: "..tostring(CritLogDB.MasterSoundFlag))
-    print("/cl sound: "..tostring(CritLogDB.SoundFlag))
-    print("/cl allcrits: "..tostring(CritLogDB.AllCritFlag))
-    print("/cl whitehit: "..tostring(CritLogDB.WhiteHitFlag))
-    print("/cl xtreme: "..tostring(CritLogDB.XtremeSoundFlag))
-    print("/cl debug: "..tostring(CritLogDB.DebugFlag))
-    print("/cl ready: "..tostring(CritLogDB.ReadySoundFlag))
-    print("/cl aura: "..tostring(CritLogDB.AuraSoundFlag))
-    print("/cl roll: "..tostring(CritLogDB.RollSoundFlag))
-    print("/cl gamble: "..tostring(CritLogDB.GambleSoundFlag))
+    print("/clf mute: "..tostring(CritLogForeverDB.MasterSoundFlag))
+    print("/clf sound: "..tostring(CritLogForeverDB.SoundFlag))
+    print("/clf allcrits: "..tostring(CritLogForeverDB.AllCritFlag))
+    print("/clf splash: "..tostring(CritLogForeverDB.CritSplashFlag))
+    print("/clf summary: "..tostring(CritLogForeverDB.FightSummaryFlag))
+    print("/clf debug: "..tostring(CritLogForeverDB.DebugFlag))
+    print("/clf ready: "..tostring(CritLogForeverDB.ReadySoundFlag))
+    print("/clf roll: "..tostring(CritLogForeverDB.RollSoundFlag))
+    print("/clf gamble: "..tostring(CritLogForeverDB.GambleSoundFlag))
     print("------------")
-    print("/cl healer: "..CritLogDB.HealDetectionMode)
-    print("/cl dps: "..CritLogDB.DpsDetectionMode)
-    print("/cl tank: "..CritLogDB.TankDetectionMode)
-    print("/cl boss: "..tostring(CritLogDB.BossSoundFlag))
-    print("/cl bosskill: "..tostring(CritLogDB.BossKillFlag))
-    print("/cl player: "..tostring(CritLogDB.PlayerSoundFlag))
+    print("/clf healer: "..CritLogForeverDB.HealDetectionMode)
+    print("/clf dps: "..CritLogForeverDB.DpsDetectionMode)
+    print("/clf tank: "..CritLogForeverDB.TankDetectionMode)
+    print("/clf boss: "..tostring(CritLogForeverDB.BossSoundFlag))
+    print("/clf player: "..tostring(CritLogForeverDB.PlayerSoundFlag))
 end
 
 -- Prints only the current best (#1) per category - the same summary the
 -- main options panel shows inline. The full top-N list with individual
--- delete buttons is `/cl options` -> "Highscore List...".
+-- delete buttons is `/clf options` -> "Highscore List...".
 local function printHighscores()
-    print(CritLog.Records.formatRecordTextColored("damage", 1))
-    print(CritLog.Records.formatRecordTextColored("whiteHit", 1))
-    print(CritLog.Records.formatRecordTextColored("heal", 1))
-    print("/cl help for list of commands")
+    for _, kind in ipairs(CritLog.Constants.recordOrder) do
+        print(CritLog.Records.formatRecordTextColored(kind, 1))
+    end
+    print("/clf help for list of commands")
 end
 
--- Commands whose feature relies on the combat log - on clients that block
--- it for addons (CritLog.combatLogRestricted, see Events.lua) they only
--- print a notice instead of toggling a setting that can't do anything.
+-- Commands of the original addon whose feature needs the combat log,
+-- which WoW Forever blocks for addons - they only print a notice.
 local COMBAT_LOG_COMMANDS = {
-    level = true, sound = true, allcrits = true, whitehit = true,
-    xtreme = true, aura = true, player = true, boss = true,
-    bosskill = true, dps = true, tank = true, healer = true,
+    level = true, whitehit = true, xtreme = true, aura = true, bosskill = true,
 }
 
-function CritLog:PrintCritLogs(message)
-    local command = message or ""
+-- `/clf reset <word>` -> record kind.
+local RESET_KINDS = { damage = "damage", bossdps = "bossDps", heal = "heal" }
 
-    if CritLog.combatLogRestricted and COMBAT_LOG_COMMANDS[command] then
-        print("CritLog: /cl "..command.." is not available on this client - it blocks combat log access for addons.")
+function CritLog:PrintCritLogs(message)
+    local command = (message or ""):lower():match("^%s*(.-)%s*$")
+
+    if COMBAT_LOG_COMMANDS[command] then
+        print("CritLog Forever: /clf "..command.." is not available - WoW Forever blocks combat log access for addons.")
         return
     end
 
     -- Same confirmation dialogs the options panel's reset buttons use
-    -- (CRITLOG_RESET_ALL_HIGHSCORES/CRITLOG_RESET_CATEGORY, registered in
+    -- (CRITLOGFOREVER_RESET_ALL_HIGHSCORES/CRITLOGFOREVER_RESET_CATEGORY, registered in
     -- UI/MainPanel.lua/UI/Shared.lua, loaded before this file per
-    -- CritLog.toc).
+    -- CritLogForever.toc).
     if command == "reset" then
-        CritLog.UI.showConfirmation("CRITLOG_RESET_ALL_HIGHSCORES")
-    elseif command == "reset damage" then
-        CritLog.UI.showConfirmation("CRITLOG_RESET_CATEGORY", CritLog.Constants.recordKinds.damage.label, nil, { kind = "damage" })
-    elseif command == "reset whitehit" then
-        CritLog.UI.showConfirmation("CRITLOG_RESET_CATEGORY", CritLog.Constants.recordKinds.whiteHit.label, nil, { kind = "whiteHit" })
-    elseif command == "reset heal" then
-        CritLog.UI.showConfirmation("CRITLOG_RESET_CATEGORY", CritLog.Constants.recordKinds.heal.label, nil, { kind = "heal" })
+        CritLog.UI.showConfirmation("CRITLOGFOREVER_RESET_ALL_HIGHSCORES")
+    elseif command:match("^reset ") and RESET_KINDS[command:sub(7)] then
+        local kind = RESET_KINDS[command:sub(7)]
+        CritLog.UI.showConfirmation("CRITLOGFOREVER_RESET_CATEGORY", CritLog.Constants.recordKinds[kind].label, nil, { kind = kind })
     elseif command == "mute" then
         toggle(
             "MasterSoundFlag",
@@ -106,37 +102,36 @@ function CritLog:PrintCritLogs(message)
             "CritLog: all sounds muted"
         )
     elseif command == "sound" then
-        CritLogDB.SoundFlag = not CritLogDB.SoundFlag
-        if CritLogDB.SoundFlag then
+        CritLogForeverDB.SoundFlag = not CritLogForeverDB.SoundFlag
+        if CritLogForeverDB.SoundFlag then
             print("CritLog Sounds On")
         else
             print("CritLog Sounds Off")
         end
     elseif command == "allcrits" then
-        CritLogDB.AllCritFlag = not CritLogDB.AllCritFlag
-        if CritLogDB.AllCritFlag then
-            print("Sound for all crits On("..tostring(CritLogDB.AllCritFlag)..")")
+        CritLogForeverDB.AllCritFlag = not CritLogForeverDB.AllCritFlag
+        if CritLogForeverDB.AllCritFlag then
+            print("Sound for all crits On("..tostring(CritLogForeverDB.AllCritFlag)..")")
         else
-            print("Sound for all crits Off ("..tostring(CritLogDB.AllCritFlag)..")")
+            print("Sound for all crits Off ("..tostring(CritLogForeverDB.AllCritFlag)..")")
         end
-    elseif command == "whitehit" then
-        CritLogDB.WhiteHitFlag = not CritLogDB.WhiteHitFlag
-        if CritLogDB.WhiteHitFlag then
-            print("Sound for whitehit crits On("..tostring(CritLogDB.WhiteHitFlag)..")")
-        else
-            print("Sound for whitehit crits Off ("..tostring(CritLogDB.WhiteHitFlag)..")")
-        end
+    elseif command == "splash" then
+        toggle(
+            "CritSplashFlag",
+            "CritLog crit splash On",
+            "CritLog crit splash Off"
+        )
+    elseif command == "summary" then
+        toggle(
+            "FightSummaryFlag",
+            "CritLog boss fight summary On",
+            "CritLog boss fight summary Off"
+        )
     elseif command == "ready" then
         toggle(
             "ReadySoundFlag",
             "CritLog ReadyCheckSound On",
             "CritLog ReadyCheckSound Off"
-        )
-    elseif command == "aura" then
-        toggle(
-            "AuraSoundFlag",
-            "CritLog Aura/Spell Sound On",
-            "CritLog Aura/Spell Sound Off"
         )
     elseif command == "roll" then
         toggle(
@@ -168,33 +163,11 @@ function CritLog:PrintCritLogs(message)
             "CritLog BossSound On",
             "CritLog BossSound Off"
         )
-    elseif command == "bosskill" then
-        toggle(
-            "BossKillFlag",
-            "CritLog BossKillMessage On",
-            "CritLog BossKillMessage Off"
-        )
-    elseif command == "xtreme" then
-        toggle(
-            "XtremeSoundFlag",
-            "CritLog XtremeSound On",
-            "CritLog XtremeSound Off"
-        )
     elseif command == "debug" then
         toggle(
             "DebugFlag",
             "CritLog Debug Mode On",
             "CritLog Debug Mode Off"
-        )
-    elseif command == "level" then
-        -- The actual level-diff threshold (LevelDiffThreshold) only has a
-        -- slider in the options panel (UI/MainPanel.lua) - this just flips
-        -- the separate on/off master switch, same pattern as every other
-        -- plain toggle() call in this file.
-        toggle(
-            "LevelFilterFlag",
-            "CritLog Level Filter On",
-            "CritLog Level Filter Off"
         )
     elseif command == "options" or command == "opt" then
         self:ShowOptions()
@@ -207,7 +180,7 @@ function CritLog:PrintCritLogs(message)
     end
 end
 
-SLASH_CRITLOG1, SLASH_CRITLOG2 = "/critlog", "/cl"
-SlashCmdList["CRITLOG"] = function(message)
+SLASH_CRITLOGFOREVER1, SLASH_CRITLOGFOREVER2 = "/clf", "/critlogforever"
+SlashCmdList["CRITLOGFOREVER"] = function(message)
     CritLog:PrintCritLogs(message)
 end

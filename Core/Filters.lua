@@ -1,16 +1,11 @@
--- Pure eligibility/matching rules: given already-resolved values (a class,
--- a role, a classification, ...), decide yes/no. No WoW API calls in this
--- file - resolving those values from a live unit token is Core/CombatLog.lua's
--- job, since that's what actually needs the game client to exist. Splitting
--- it this way is what makes these rules testable outside the game (plain
--- Lua, no client) - see tests/README.md for the standing gap this closes.
-CritLog.Filters = {}
+local _, CritLog = ...
 
--- Matches a spell entry from Core/Constants.lua by ID first, falling back
--- to the display name if the ID doesn't hit.
-function CritLog.Filters.matchesSpell(spell, spellId, spellName)
-    return tContains(spell.ids, spellId) or tContains(spell.names, spellName)
-end
+-- Pure eligibility/matching rules: given already-resolved values (a role,
+-- a roll result, ...), decide yes/no. No WoW API calls in this file -
+-- resolving those values from a live unit token is Core/Deaths.lua's job.
+-- That split keeps these rules testable outside the game (plain Lua, see
+-- tests/spec).
+CritLog.Filters = {}
 
 -- DPS is not a class, it's the real in-game 3-role system's third bucket:
 -- Tank, Healer, or everyone else - a Mage counts exactly like a Warrior
@@ -25,7 +20,7 @@ end
 -- reports "NONE". Known blind spot, accepted rather than solved: not
 -- falling back to a class-based guess, since that would flag every
 -- non-tanking Warrior/Paladin/Druid too. The playerGroups.tank
--- name-roster fallback in HandleDeath covers this gap.
+-- name-roster fallback in Core/Deaths.lua covers this gap.
 function CritLog.Filters.isAssignedTank(role)
     return role == "TANK"
 end
@@ -33,23 +28,16 @@ end
 -- Same reasoning as isAssignedTank above, for Healer - a raid role, not a
 -- class, deliberately not Priest-specific: a Holy Paladin's death counts
 -- here exactly like a Priest's. Same known blind spot; the
--- playerGroups.heal name-roster fallback in HandleDeath covers it.
+-- playerGroups.heal name-roster fallback in Core/Deaths.lua covers it.
 function CritLog.Filters.isAssignedHealer(role)
     return role == "HEALER"
 end
 
--- True if a classification (already read via UnitClassification, or nil if
--- it couldn't be determined) counts as a boss per Core/Constants.lua.
-function CritLog.Filters.isBossClassification(classification)
-    return classification ~= nil
-        and tContains(CritLog.Constants.bosses.classifications, classification)
-end
-
--- Decides whether a dps/tank/heal/boss death sound should play, given
+-- Decides whether a dps/tank/heal death sound should play, given
 -- the selected detection mode and the two already-computed match results
--- (live role/classification check, and name-roster check). "none"
+-- (live role check, and name-roster check). "none"
 -- (or any unrecognized value) always returns false - deliberately fails
--- closed rather than falling back to some other mode if CritLogDB ever
+-- closed rather than falling back to some other mode if CritLogForeverDB ever
 -- holds something unexpected.
 function CritLog.Filters.matchesDetectionMode(mode, liveMatch, rosterMatch)
     if mode == "experimental" then
@@ -95,24 +83,4 @@ function CritLog.Filters.classifyRoll(rollResult, rollMin, rollMax)
     end
 
     return nil
-end
-
--- Excludes crits against trivial ("grey") enemies from counting as
--- highscores, so a one-shot on low-level content doesn't overwrite a real
--- record from relevant content. `targetLevel`/`targetClassification` are
--- already-resolved values (nil handling for "no unit token" is the caller's
--- job, since that's a WoW-API concern, not a rule).
---
--- `filterEnabled` is the separate on/off master switch (`LevelFilterFlag`);
--- `levelDiffThreshold` is how many levels below the player a target may be
--- before it's excluded once the filter is on. Deliberately
--- one-directional: a crit against a much *higher*-level target is never
--- filtered out, since that's exactly the impressive case a highscore
--- tracker shouldn't exclude.
-function CritLog.Filters.passesLevelFilter(targetLevel, targetClassification, playerLevel, filterEnabled, levelDiffThreshold)
-    if not filterEnabled then
-        return true
-    end
-
-    return targetLevel >= playerLevel - levelDiffThreshold or targetClassification == "worldboss"
 end

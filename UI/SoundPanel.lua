@@ -1,3 +1,5 @@
+local _, CritLog = ...
+
 -- Sound Settings panel, opened via the main panel's button. What lives
 -- here directly is just the general toggles plus buttons into
 -- UI/AuraSoundPanel.lua, UI/DeathSoundPanel.lua, and
@@ -7,10 +9,10 @@
 -- RollSoundFlag row instead of grouped with the Aura/Death Sounds
 -- buttons at the very end.
 local SOUND_CHECKBOXES_TOP = {
-    { field = "SoundFlag", needsCombatLog = true, label = "Highscore sound (BÄM)", sound = "crit",
-      hint = "Plays on a new personal highscore." },
-    { field = "AllCritFlag", needsCombatLog = true, label = "Sound for all crits",
-      hint = "Plays on every crit, not just new highscores." },
+    { field = "SoundFlag", label = "Highscore sound (BÄM)", sound = "crit",
+      hint = "Plays on a new fight highscore." },
+    { field = "AllCritFlag", label = "Sound for all crits",
+      hint = "Plays on every crit on your target, not just new highscores. In a group this includes other players' crits on it." },
     { field = "WhiteHitFlag", needsCombatLog = true, label = "Sound for white hit crits",
       hint = "White-hit highscores need this; ability crits don't." },
     { field = "XtremeSoundFlag", needsCombatLog = true, label = "Xtreme damage sound", sound = "xtremeDamage",
@@ -30,9 +32,9 @@ local SOUND_CHECKBOXES_BOTTOM = {
 
 -- Raid-leader/raid-chat phrase sounds (ChatTriggers.lua's
 -- CHAT_MSG_RAID_LEADER handler) - deliberately an Easter egg: no
--- CritLogDB flag at all (they always fire, gated only by
+-- CritLogForeverDB flag at all (they always fire, gated only by
 -- MasterSoundFlag) and no toggle, so previewOnly rows with no checkbox.
--- The whole section is hidden unless `/cl debug` is on - see
+-- The whole section is hidden unless `/clf debug` is on - see
 -- buildSoundFrame's chatPhraseFrame below.
 local CHAT_PHRASE_PREVIEWS = {
     { note = "Fires when the raid leader says \"raid end\"/\"raid ende\"\nor \"wipe\"/\"shit show\" in raid chat." },
@@ -56,7 +58,7 @@ local function buildSoundFrame()
     -- Kept wider than the other single-column panels: the Roll Sounds
     -- button below needs PREVIEW_COLUMN_X + its own 110px width + margin,
     -- more room than the standard 70px Preview button.
-    local f = CritLog.UI.createPanelFrame("CritLogSoundOptionsFrame", "CritLog Sound Settings", SOUND_FRAME_WIDTH, SOUND_FRAME_HEIGHT)
+    local f = CritLog.UI.createPanelFrame("CritLogForeverSoundOptionsFrame", "CritLog Sound Settings", SOUND_FRAME_WIDTH, SOUND_FRAME_HEIGHT)
     -- Offset from center so it doesn't perfectly overlap the main panel
     -- when both are open at once.
     f:SetPoint("CENTER", UIParent, "CENTER", 260, 0)
@@ -65,9 +67,9 @@ local function buildSoundFrame()
     -- so that closes transitively from here too.
     f:HookScript("OnHide", function()
         CritLog.UI.closeChildPanels({
-            "CritLogAuraSoundFrame",
-            "CritLogDeathSoundFrame",
-            "CritLogRollSoundFrame",
+            "CritLogForeverAuraSoundFrame",
+            "CritLogForeverDeathSoundFrame",
+            "CritLogForeverRollSoundFrame",
         })
     end)
 
@@ -112,7 +114,6 @@ local function buildSoundFrame()
     deathSoundsButton:SetScript("OnClick", function()
         CritLog:ShowDeathSounds()
     end)
-    CritLog.UI.markButtonUnavailable(deathSoundsButton)
 
     -- The section lives in its own child frame (not directly on `f` like
     -- every other row) so it can be shown/hidden as one unit -
@@ -137,8 +138,8 @@ local function buildSoundFrame()
     CritLog.UI.buildToggleRows(chatPhraseFrame, CHAT_PHRASE_PREVIEWS, chatPhraseHeading)
 
     CritLog.UI.registerRefresh(function()
-        chatPhraseFrame:SetShown(CritLogDB.DebugFlag)
-        f:SetHeight(CritLogDB.DebugFlag and SOUND_FRAME_HEIGHT_DEBUG or SOUND_FRAME_HEIGHT)
+        chatPhraseFrame:SetShown(CritLogForeverDB.DebugFlag)
+        f:SetHeight(CritLogForeverDB.DebugFlag and SOUND_FRAME_HEIGHT_DEBUG or SOUND_FRAME_HEIGHT)
     end)
 
     CritLog.UI.createCloseButton(f)
