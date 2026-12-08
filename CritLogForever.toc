@@ -1,19 +1,21 @@
-## Interface: 120100, 50504, 20506, 11509, 16001
-## Title: CritLog
-## Note: #CrimeTime #420 #gtrkt
+## Interface: 16001
+## Title: CritLog Forever
+## Note: Crit sounds, fight highscores and group death sounds for WoW Forever
 ## Author: Epyc (original by Kîtten aka Chabo)
 ## Category: Combat
-## Version: 0.4.1-dev.3
-## IconTexture: Interface\AddOns\CritLog\media\icon.png
+## Version: 0.1.0-dev.1
+## IconTexture: Interface\AddOns\CritLogForever\media\icon.png
 ## OptionalDeps: Titan
 
-## SavedVariablesPerCharacter: CritLogDB
+## SavedVariablesPerCharacter: CritLogForeverDB
 
 CritLog.lua
 Core/Constants.lua
 Core/Filters.lua
 Core/Records.lua
-Core/CombatLog.lua
+Core/DamageMeter.lua
+Core/UnitCombat.lua
+Core/Deaths.lua
 Persistence/Database.lua
 Sounds.lua
 ChatTriggers.lua

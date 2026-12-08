@@ -1,6 +1,8 @@
--- Help panel, opened via the main panel's button or `/cl options` ->
+local _, CritLog = ...
+
+-- Help panel, opened via the main panel's button or `/clf options` ->
 -- Help. Lists every slash command, generated from the same
--- CritLog.Constants.help*/helpAbout tables that Commands.lua's `/cl help`
+-- CritLog.Constants.help*/helpAbout tables that Commands.lua's `/clf help`
 -- prints to chat, so the two descriptions can't drift out of sync with
 -- each other.
 --
@@ -47,7 +49,7 @@ local function buildSection(parent, title, entries, anchor, anchorXOffset)
 end
 
 local function buildHelpFrame()
-    local f = CritLog.UI.createPanelFrame("CritLogHelpFrame", "CritLog Help", 640, 640)
+    local f = CritLog.UI.createPanelFrame("CritLogForeverHelpFrame", "CritLog Help", 640, 640)
     f:SetPoint("CENTER")
 
     local heading = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")

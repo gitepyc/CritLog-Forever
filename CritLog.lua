@@ -1,19 +1,18 @@
--- Retail moved GetAddOnMetadata to C_AddOns.GetAddOnMetadata; fall back to
--- the older global for clients that don't have C_AddOns yet.
-local getAddOnMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+-- Addon namespace: the private table the client passes to every file of
+-- this addon (`...`), not a global. CritLog Forever can therefore load next
+-- to the original CritLog addon without the two overwriting each other.
+local addonName, CritLog = ...
 
-CritLog = {
-    -- Single source of truth: read from the TOC instead of duplicating the
-    -- version string here.
-    version = getAddOnMetadata("CritLog", "Version"),
-}
+CritLog.addonName = addonName
+-- Single source of truth: read from the TOC instead of duplicating the
+-- version string here.
+CritLog.version = C_AddOns.GetAddOnMetadata(addonName, "Version")
 
--- Prints a diagnostic message when /cl debug is enabled (off by default).
--- Meant for tracing why a trigger did or didn't fire - e.g. the spell
--- ID/name a trigger actually saw, or how the level filter resolved a
--- target - not for routine user-facing output.
+-- Prints a diagnostic message when /clf debug is enabled (off by default).
+-- Meant for tracing why a trigger did or didn't fire, not for routine
+-- user-facing output.
 function CritLog:Debug(...)
-    if CritLogDB and CritLogDB.DebugFlag then
-        print("|cff33ff99CritLog Debug:|r", ...)
+    if CritLogForeverDB and CritLogForeverDB.DebugFlag then
+        print("|cff33ff99CritLog Forever Debug:|r", ...)
     end
 end

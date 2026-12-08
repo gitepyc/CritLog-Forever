@@ -1,8 +1,7 @@
 # Config for https://github.com/BigWigsMods/packager, used by
-# .github/workflows/release.yml on every tag push. No CurseForge/Wago
-# project id is configured, so releases only reach GitHub.
+# .github/workflows/release.yml (build only, no upload).
 
-package-as: CritLog
+package-as: CritLogForever
 
 # Ship the hand-maintained changelog as-is instead of letting the packager
 # auto-generate one from raw git log messages.
@@ -11,6 +10,9 @@ manual-changelog:
   markup-type: markdown
 
 ignore:
+  - .github
+  - CONTRIBUTING.md
+  - cliff.toml
   - docs
   - media/icon.svg
   - tests

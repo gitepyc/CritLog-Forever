@@ -1,3 +1,5 @@
+local _, CritLog = ...
+
 -- Aura Sounds panel, opened via the "Aura Sounds..." button under the
 -- AuraSoundFlag row on the Sound Settings panel. AuraSoundFlag stays on
 -- Sound Settings (it's the master switch for everything here) - see the
@@ -45,7 +47,7 @@ local AURA_CHECKBOXES_RIGHT = {
 local auraSoundFrame
 
 local function buildAuraSoundFrame()
-    local f = CritLog.UI.createPanelFrame("CritLogAuraSoundFrame", "CritLog Aura Sounds", 710, 400)
+    local f = CritLog.UI.createPanelFrame("CritLogForeverAuraSoundFrame", "CritLog Aura Sounds", 710, 400)
     -- Offset from center so it doesn't perfectly overlap the main panel or
     -- Sound Settings when several are open at once.
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)

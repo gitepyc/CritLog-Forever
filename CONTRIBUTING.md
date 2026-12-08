@@ -1,6 +1,6 @@
 # Contributing
 
-CritLog is a small, actively maintained addon. This project has no formal
+CritLog Forever is a small, actively maintained addon. This project has no formal
 review board or coding-standard document - the guidelines below are just
 what makes a bug report or pull request actionable.
 
@@ -13,10 +13,10 @@ asks for:
 1. Exact reproduction steps.
 2. The first Lua error in full, including its stack trace (`/console
    scriptErrors 1` or an error-display addon).
-3. Which event/trigger was involved (crit, death, aura, roll, chat trigger, ...).
-4. `/dump GetBuildInfo()` and `/dump C_AddOns.GetAddOnMetadata("CritLog", "Version")`.
+3. Which event/trigger was involved (highscore, crit, death, roll, chat trigger, ...).
+4. `/dump GetBuildInfo()` and `/dump C_AddOns.GetAddOnMetadata("CritLogForever", "Version")`.
 5. Whether you tested with clean saved variables or an existing character's
-   `CritLogDB`.
+   `CritLogForeverDB`.
 
 ## Pull requests
 
@@ -39,7 +39,7 @@ asks for:
   prerelease pending in-game verification (dotted number, so version
   precedence sorts correctly - not a bare `-dev` suffix). Both live on
   `main`. `legacy-*` tags are archival.
-- To release: bump `CritLog.toc`'s `## Version:` and commit it as
+- To release: bump `CritLogForever.toc`'s `## Version:` and commit it as
   `chore: bump version to X.Y.Z for release`, tag it, run
   `scripts/update-changelog.sh`, amend the result into the same commit,
   move the tag onto the amended commit, then push `main` and the tag (see

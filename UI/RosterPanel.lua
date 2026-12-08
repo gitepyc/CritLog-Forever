@@ -1,6 +1,8 @@
+local _, CritLog = ...
+
 -- Roster Settings panel, opened via the Death Sounds panel's button.
 -- Editable copy of the dps/tank/heal death-sound name rosters
--- (CritLogDB.playerGroups, migrated once from a code-only seed - see
+-- (CritLogForeverDB.playerGroups, migrated once from a code-only seed - see
 -- Persistence/Database.lua).
 local ROSTER_ORDER = { "dps", "tank", "heal" }
 
@@ -33,7 +35,7 @@ local function getOrCreateRosterRow(f, kind, index)
 
         local function commitRename()
             if not CritLog:RenameRosterName(kind, index, nameBox:GetText()) then
-                nameBox:SetText(CritLogDB.playerGroups[kind][index] or "")
+                nameBox:SetText(CritLogForeverDB.playerGroups[kind][index] or "")
             end
             nameBox:ClearFocus()
             CritLog:RefreshOptionsPanel()
@@ -52,7 +54,7 @@ local function getOrCreateRosterRow(f, kind, index)
         confirmButton:SetScript("OnClick", commitRename)
 
         -- Discards whatever's currently typed and puts the stored value
-        -- back, without touching CritLogDB - a pure "undo my edit" action,
+        -- back, without touching CritLogForeverDB - a pure "undo my edit" action,
         -- distinct from the auto snap-back a rejected OK does.
         local resetButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         resetButton:SetSize(50, 18)
@@ -60,7 +62,7 @@ local function getOrCreateRosterRow(f, kind, index)
         resetButton:SetNormalFontObject("GameFontNormalSmall")
         resetButton:SetHighlightFontObject("GameFontHighlightSmall")
         resetButton:SetScript("OnClick", function()
-            nameBox:SetText(CritLogDB.playerGroups[kind][index] or "")
+            nameBox:SetText(CritLogForeverDB.playerGroups[kind][index] or "")
             nameBox:ClearFocus()
         end)
 
@@ -127,7 +129,7 @@ local function layoutRosterList(f)
         f.categoryHeadings[kind]:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -14)
         previous = f.categoryHeadings[kind]
 
-        local list = CritLogDB.playerGroups[kind]
+        local list = CritLogForeverDB.playerGroups[kind]
         local poolSize = math.max(#list, #(f.rowPool[kind] or {}))
 
         for index = 1, poolSize do
@@ -172,7 +174,7 @@ end
 -- Sized generously tall since a roster has no fixed entry cap, unlike the
 -- highscore list popup.
 local function buildRosterFrame()
-    local f = CritLog.UI.createPanelFrame("CritLogRosterFrame", "CritLog Roster Settings", 440, 775)
+    local f = CritLog.UI.createPanelFrame("CritLogForeverRosterFrame", "CritLog Roster Settings", 440, 775)
     f:SetPoint("CENTER", UIParent, "CENTER", -260, -80)
 
     f.heading = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -180,7 +182,7 @@ local function buildRosterFrame()
     f.heading:SetText("Rosters")
 
     -- Explains the save behavior, since it's not the same for every
-    -- action here. Add/Remove write to CritLogDB.playerGroups
+    -- action here. Add/Remove write to CritLogForeverDB.playerGroups
     -- immediately; a rename only saves on Enter/OK, and Reset explicitly
     -- discards it - see commitRename above. A separate field, not
     -- reusing f.heading, so the panel title stays just the title.

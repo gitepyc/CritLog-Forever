@@ -21,7 +21,7 @@ not a separate drafting pass. `-dev.N` builds fold into the next real
 release's section; work not yet in a tagged release shows as `Unreleased`.
 """
 body = """
-{% set repo_url = "https://github.com/gitepyc/CritLog" %}\
+{% set repo_url = "https://github.com/gitepyc/CritLog-Forever" %}\
 {% if version %}\
     ## [{{ version | trim_start_matches(pat="v") }}]({{ repo_url }}/tree/{{ version | trim_start_matches(pat="v") }}) ({{ timestamp | date(format="%Y-%m-%d") }})
 {% if previous.version %}[Full Changelog]({{ repo_url }}/compare/{{ previous.version | trim_start_matches(pat="v") }}...{{ version | trim_start_matches(pat="v") }}) [Previous Releases]({{ repo_url }}/releases)

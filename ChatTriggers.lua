@@ -1,3 +1,5 @@
+local _, CritLog = ...
+
 function CritLog:CHAT_MSG_RAID_LEADER(message)
     local lowerMessage = string.lower(message)
 
@@ -13,7 +15,7 @@ end
 -- Matches a third-party lottery addon's chat announcement (e.g.
 -- CrossGambling), not anything CritLog itself understands or runs.
 local function handleGambleMessage(message)
-    if not CritLogDB.GambleSoundFlag then
+    if not CritLogForeverDB.GambleSoundFlag then
         return
     end
 
@@ -39,7 +41,7 @@ end
 -- English/German phrasing) plus the trailing "N (min-max)" numbers, since
 -- the exact wording differs by who rolled and by locale.
 function CritLog:CHAT_MSG_SYSTEM(message)
-    if not CritLogDB.RollSoundFlag then
+    if not CritLogForeverDB.RollSoundFlag then
         return
     end
 

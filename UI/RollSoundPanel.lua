@@ -1,3 +1,5 @@
+local _, CritLog = ...
+
 -- Roll Sounds panel, opened via the "Roll Sounds..." button under the
 -- RollSoundFlag row on the Sound Settings panel. RollSoundFlag stays on
 -- Sound Settings (it's the master switch for everything here) - see the
@@ -20,7 +22,7 @@ local ROLL_CHECKBOXES = {
 local rollSoundFrame
 
 local function buildRollSoundFrame()
-    local f = CritLog.UI.createPanelFrame("CritLogRollSoundFrame", "CritLog Roll Sounds", 420, 260)
+    local f = CritLog.UI.createPanelFrame("CritLogForeverRollSoundFrame", "CritLog Roll Sounds", 420, 260)
     -- Offset from center so it doesn't perfectly overlap the main panel or
     -- Sound Settings when several are open at once.
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)

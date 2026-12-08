@@ -1,3 +1,5 @@
+local _, CritLog = ...
+
 -- Shared building blocks for the options panels (MainPanel/SoundPanel/
 -- RosterPanel): frame construction, the Escape-key stack, and the checkbox-
 -- row layout helper. Deliberately plain: only built-in Blizzard templates
@@ -10,10 +12,10 @@ function CritLog.UI.anchorBelow(region, previous, yGap)
 end
 
 -- Plays a Constants.sounds entry directly via PlaySoundFile, bypassing
--- CritLogDB flags entirely - including MasterSoundFlag - so a preview
+-- CritLogForeverDB flags entirely - including MasterSoundFlag - so a preview
 -- works even while sound is muted or the specific toggle is off (the whole
 -- point is deciding whether to turn it on) and bypassing the real trigger
--- logic in Core/CombatLog.lua (so no highscore/state is touched).
+-- logic in Core/ (so no highscore/state is touched).
 -- Deliberately not routed through CritLog:PlaySound(): that function is the
 -- mute switch's single choke point, which would otherwise make every
 -- preview silently do nothing whenever MasterSoundFlag is off - exactly
@@ -38,9 +40,9 @@ function CritLog.UI.showConfirmation(which, textArg1, textArg2, data)
 end
 
 -- Same confirmation pattern as MainPanel.lua's "Reset All" dialog
--- (CRITLOG_RESET_ALL_HIGHSCORES) - parameterized on the category label via
+-- (CRITLOGFOREVER_RESET_ALL_HIGHSCORES) - parameterized on the category label via
 -- StaticPopup's text_arg1 substitution instead of one dialog per kind.
-StaticPopupDialogs["CRITLOG_RESET_CATEGORY"] = {
+StaticPopupDialogs["CRITLOGFOREVER_RESET_CATEGORY"] = {
     text = "Delete every %s highscore entry? This cannot be undone.",
     button1 = "Delete",
     button2 = "Cancel",
@@ -66,7 +68,7 @@ function CritLog.UI.createResetButton(parent, kind, label)
     button:SetNormalFontObject("GameFontNormalSmall")
     button:SetHighlightFontObject("GameFontHighlightSmall")
     button:SetScript("OnClick", function()
-        CritLog.UI.showConfirmation("CRITLOG_RESET_CATEGORY", CritLog.Constants.recordKinds[kind].label, nil, { kind = kind })
+        CritLog.UI.showConfirmation("CRITLOGFOREVER_RESET_CATEGORY", CritLog.Constants.recordKinds[kind].label, nil, { kind = kind })
     end)
     return button
 end
@@ -115,7 +117,7 @@ end
 CritLog.UI.PREVIEW_COLUMN_X = 260
 
 -- Every checkbox created by buildToggleRows across all panels, keyed by
--- CritLogDB field name - RefreshOptionsPanel below re-syncs all of them on
+-- CritLogForeverDB field name - RefreshOptionsPanel below re-syncs all of them on
 -- every panel OnShow, regardless of which panel actually owns a given row.
 local checkboxesByField = {}
 
@@ -200,7 +202,7 @@ local function createDropdownRow(parent, entry, previous, previousXOffset)
     -- UIDropDownMenuTemplate's clickable texture extends ~16px left of the
     -- frame's own left edge, so this is nudged left to keep the control
     -- itself visually lined up with the checkboxes in the rows above/below it.
-    local dropdown = CreateFrame("Frame", "CritLogOptions"..entry.field, parent, "UIDropDownMenuTemplate")
+    local dropdown = CreateFrame("Frame", "CritLogForeverOptions"..entry.field, parent, "UIDropDownMenuTemplate")
     dropdown:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", previousXOffset - 16, -8)
     UIDropDownMenu_SetWidth(dropdown, 110)
 
@@ -225,9 +227,9 @@ local function createDropdownRow(parent, entry, previous, previousXOffset)
             local info = UIDropDownMenu_CreateInfo()
             info.text = option.label
             info.value = option.value
-            info.checked = (CritLogDB[entry.field] == option.value)
+            info.checked = (CritLogForeverDB[entry.field] == option.value)
             info.func = function()
-                CritLogDB[entry.field] = option.value
+                CritLogForeverDB[entry.field] = option.value
                 UIDropDownMenu_SetText(dropdown, option.label)
                 CloseDropDownMenus()
             end
@@ -279,7 +281,7 @@ end
 -- OptionsSliderTemplate's own "Text" label, which renders *above* the
 -- slider's own top edge, not inside its bounds.
 local function createSliderRow(parent, entry, previous, previousXOffset)
-    local slider = CreateFrame("Slider", "CritLogOptions"..entry.field, parent, "OptionsSliderTemplate")
+    local slider = CreateFrame("Slider", "CritLogForeverOptions"..entry.field, parent, "OptionsSliderTemplate")
     slider:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", previousXOffset, -40)
     slider:SetWidth(180)
     slider:SetMinMaxValues(entry.slider.min, entry.slider.max)
@@ -304,7 +306,7 @@ local function createSliderRow(parent, entry, previous, previousXOffset)
 
     slider:SetScript("OnValueChanged", function(_, value)
         value = math.floor(value + 0.5)
-        CritLogDB[entry.field] = value
+        CritLogForeverDB[entry.field] = value
         updateValueText(value)
     end)
 
@@ -389,7 +391,7 @@ function CritLog.UI.buildToggleRows(parent, checkboxes, startAnchor)
             previousXOffset = 0
         elseif entry.previewOnly then
             -- A plain label + Preview button, no checkbox and no
-            -- CritLogDB field at all - for a set of sounds that share one
+            -- CritLogForeverDB field at all - for a set of sounds that share one
             -- master toggle elsewhere (e.g. the 6 roll-result sounds
             -- under RollSoundFlag on the Sound Settings panel) rather than
             -- each having its own independent flag like Aura Sounds' 13
@@ -408,7 +410,7 @@ function CritLog.UI.buildToggleRows(parent, checkboxes, startAnchor)
             local checkSize = entry.indent and 20 or 26
             local labelFont = entry.indent and "GameFontHighlightSmall" or "GameFontHighlight"
 
-            local check = CreateFrame("CheckButton", "CritLogOptions"..entry.field, parent, "UICheckButtonTemplate")
+            local check = CreateFrame("CheckButton", "CritLogForeverOptions"..entry.field, parent, "UICheckButtonTemplate")
             check:SetSize(checkSize, checkSize)
             check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", previousXOffset + indent, -10)
             -- Hook rather than replace OnClick, so the template's default
@@ -418,10 +420,10 @@ function CritLog.UI.buildToggleRows(parent, checkboxes, startAnchor)
             -- with a visible effect elsewhere applies immediately instead
             -- of only the next time a panel is opened - harmless for
             -- every other checkbox, since the registered refresh
-            -- callbacks just re-read CritLogDB and re-apply the same
+            -- callbacks just re-read CritLogForeverDB and re-apply the same
             -- state.
             check:HookScript("OnClick", function(self)
-                CritLogDB[entry.field] = self:GetChecked() and true or false
+                CritLogForeverDB[entry.field] = self:GetChecked() and true or false
                 CritLog:RefreshOptionsPanel()
             end)
             checkboxesByField[entry.field] = check
@@ -570,7 +572,7 @@ function CritLog.UI.registerRefresh(callback)
     table.insert(refreshCallbacks, callback)
 end
 
--- CritLogDB can change while a panel is closed (new highscores, /cl toggles
+-- CritLogForeverDB can change while a panel is closed (new highscores, /clf toggles
 -- from chat), so re-read everything on every OnShow rather than only when
 -- a frame is first built. Every panel's OnShow calls this via
 -- createPanelFrame above; a callback only touches what exists (its own
@@ -581,7 +583,7 @@ function CritLog:RefreshOptionsPanel()
     end
 
     for field, check in pairs(checkboxesByField) do
-        check:SetChecked(CritLogDB[field])
+        check:SetChecked(CritLogForeverDB[field])
     end
 
     -- All current dropdown rows share the same detectionModes option set
@@ -589,7 +591,7 @@ function CritLog:RefreshOptionsPanel()
     -- one in use; would need a per-field option list if that changes.
     for field, dropdown in pairs(dropdownsByField) do
         for _, option in ipairs(CritLog.Constants.detectionModes) do
-            if option.value == CritLogDB[field] then
+            if option.value == CritLogForeverDB[field] then
                 UIDropDownMenu_SetText(dropdown, option.label)
                 break
             end
@@ -597,7 +599,7 @@ function CritLog:RefreshOptionsPanel()
     end
 
     for field, entry in pairs(slidersByField) do
-        entry.slider:SetValue(CritLogDB[field])
-        entry.updateValueText(CritLogDB[field])
+        entry.slider:SetValue(CritLogForeverDB[field])
+        entry.updateValueText(CritLogForeverDB[field])
     end
 end

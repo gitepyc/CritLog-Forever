@@ -6,8 +6,8 @@
 # can read its real commit date), then fold the result into the release
 # commit:
 #
-#   sed -i 's/^## Version:.*/## Version: X.Y.Z/' CritLog.toc
-#   git add CritLog.toc && git commit -m "chore: bump version to X.Y.Z for release"
+#   sed -i 's/^## Version:.*/## Version: X.Y.Z/' CritLogForever.toc
+#   git add CritLogForever.toc && git commit -m "chore: bump version to X.Y.Z for release"
 #   git tag -f X.Y.Z
 #   scripts/update-changelog.sh
 #   git add CHANGELOG.md && git commit --amend --no-edit
