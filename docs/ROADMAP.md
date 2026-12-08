@@ -12,11 +12,13 @@ summary, the crit splash with the secret amount, and group death sounds.
 
 Blizzard's own character statistics (Achievements UI, "Statistics" tab,
 combat category: largest hit dealt, largest heal cast, ...) would give
-real per-hit highscores again, which the damage meter can't. They are
-not readable for addons in WoW Forever yet. Preparation:
+real per-hit highscores again, which the damage meter can't. In WoW
+Forever `GetStatistic` is callable, but the combat statistics are still
+empty (`--`), the server doesn't fill them yet. They only hold all-time
+maximums, so a new best shows up as an increase. Preparation:
 
-- probe `GetStatistic(id)` for the combat statistics on login and after
-  combat, log whether the value is readable or secret
+- probe the combat statistics on login and after combat, log whether
+  they are filled and readable or secret
 - once readable: read the values after each fight, compare against the
   stored value and treat an increase as a new per-hit highscore (sound,
   chat line, record entry alongside the fight records)
