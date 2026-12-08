@@ -1,154 +1,124 @@
 # Behavior and Triggers
 
-This page describes when CritLog reacts and which sound file the current
-code requests. All sounds live under `sounds/`.
+This page describes when CritLog Forever reacts and which sound file the
+current code requests. All sounds live under `sounds/`.
+
+WoW Forever blocks `COMBAT_LOG_EVENT_UNFILTERED` for addons, so every
+combat feature uses other sources: the built-in damage meter
+(`C_DamageMeter`), `UNIT_COMBAT` on the target, the unit API for deaths
+and `ENCOUNTER_END` for bosses. Most combat numbers are "secret values"
+during combat and only become readable afterwards.
 
 ## Event flow
 
 ```text
 WoW event
-  -> registered CritLog handler
+  -> registered CritLog Forever handler (Events.lua)
   -> configuration flag and hard-coded condition
   -> database change and/or chat output
-  -> PlaySoundFile(CritLog/sounds/<filename>, "Master")
+  -> PlaySoundFile(CritLogForever/sounds/<filename>, "Master")
 ```
 
 All sounds use the `Master` audio channel, no independent volume control.
-`CritLogDB.MasterSoundFlag` (`/cl mute`, on by default) is checked inside
-`CritLog:PlaySound()` (`Sounds.lua`) and mutes every sound in the addon
-regardless of the individual toggles below.
+`CritLogForeverDB.MasterSoundFlag` (`/clf mute`, on by default) is checked
+inside `CritLog:PlaySound()` (`Sounds.lua`) and mutes every sound in the
+addon regardless of the individual toggles below.
 
 ## Login and ready check
 
 | Event | Condition | Effect | Sound |
 | --- | --- | --- | --- |
-| `PLAYER_LOGIN` | Always | Initializes/migrates `CritLogDB` and prints records. | None. |
+| `PLAYER_LOGIN` | Always | Initializes/migrates `CritLogForeverDB` and prints records. | None. |
+| `PLAYER_ENTERING_WORLD` | Initial login | Starts a new damage-meter epoch, re-reads group death states. | None. |
 | `READY_CHECK` | `ReadySoundFlag = true` | No state change. | `Ready.mp3` |
 
-## Critical hits and heals
+## Fight highscores
 
-Detection runs through `COMBAT_LOG_EVENT_UNFILTERED`; damage and heal
-events must originate from the player. The level filter resolves a live
-unit token for the combat-log destination (current target if it matches,
-otherwise a visible nameplate with a matching GUID) rather than assuming
-the selected target is the unit that was hit; if no token resolves, the
-crit is allowed through. The filter only applies to damage, not healing.
+Source: `C_DamageMeter` (`Core/DamageMeter.lua`). The game's damage meter
+must be enabled. After `PLAYER_REGEN_ENABLED` the addon reads the most
+recent damage-meter sessions (up to 20) and stores the local player's
+values per session. While values are still secret, the read is retried
+up to 5 times, one second apart; a read is dropped when a new fight
+starts first.
 
-`LevelFilterFlag` (`/cl level`, on by default) excludes damage crits
-against targets more than `LevelDiffThreshold` levels below the player
-(default 9, adjustable with the options-panel slider, range 1-20): at 9,
-a target 9 levels below you still counts, one 10 below doesn't. Targets
-classified `worldboss` always pass, and higher-level targets are never
-filtered.
-
-| Combat-log type | Condition | State change | Sound condition | Sound |
-| --- | --- | --- | --- | --- |
-| `SPELL_DAMAGE` | Player source, critical hit, level filter passes | Inserted into the damage-crit list. | Every crit with `/cl allcrits`; also every new #1. | `at_bam_babam.mp3` |
-| `SWING_DAMAGE` | Player source, critical hit, level filter passes | Inserted into the white-hit list only if it beats the current #1. | Every crit when both `/cl allcrits` and `/cl whitehit` are enabled; every new #1 regardless of `/cl whitehit` (played once). | `at_bam_babam.mp3` |
-| `RANGE_DAMAGE` | Player source, critical hit, level filter passes | Inserted into the white-hit list only if it beats the current #1. | Every crit with `/cl allcrits`; every new #1 (played once). | `at_bam_babam.mp3` |
-| `SPELL_HEAL` | Player source, critical heal | Inserted into the heal-crit list. | Every crit with `/cl allcrits`; also every new #1. | `at_bam_babam.mp3` |
-
-`/cl sound` is the master switch for `at_bam_babam.mp3` and suppresses it
-even when the conditions above are met. "Inserted into the list" means
-`CritLog:AddRecord()` (`Persistence/Database.lua`) adds the crit
-regardless of whether it's a new #1, keeping the top
-`Constants.maxTrackedEntries` (10, more than the `Constants.maxDisplayEntries`
-(5) actually shown - see [Stored data](#stored-data)). The sound/print
-trigger checks against the list's current #1 before the insert.
-
-## Extreme hits
-
-| Combat-log type | Condition | Sound |
+| Record | Source | Notes |
 | --- | --- | --- |
-| `SPELL_DAMAGE` | Player source, `sv4 > 9000` | `Xtreme.mp3`, only if `/cl xtreme` is enabled |
+| `damage` - Fight damage | `DamageDone`, `totalAmount` | With the top spell of the fight. |
+| `bossDps` - Boss DPS | `DamageDone`, `amountPerSecond` | Boss sessions only (name prefixed `(!)`). |
+| `heal` - Fight healing | `HealingDone`, `totalAmount` | With the top spell of the fight. |
 
-Off by default (`XtremeSoundFlag = false`). No level filter, no state
-change - a standalone "hit hard enough" alert.
+Each session is stored once (key: epoch, session id, session name); a
+later read of the same session only raises its amount. A session that
+becomes the new #1 prints `CritLog Forever: new highscore! ...` and plays
+`at_bam_babam.mp3` once per scan (`/clf sound`). The epoch only changes
+on initial login and on `DAMAGE_METER_RESET`, so a `/reload` doesn't
+duplicate entries.
 
-## Auras and abilities
+## Critical hits
 
-Requires `/cl aura` (`AuraSoundFlag`) as a master switch over all 13
-triggers below, each individually toggleable in the Sound Settings panel.
-Each trigger matches by spell ID first, falling back to the displayed
-English/German spell name if the ID doesn't hit.
+Source: `UNIT_COMBAT` for the unit `target` (`Core/UnitCombat.lua`). The
+crit flag is readable, the amount is secret.
 
-Hymn of Hope has no spell ID and matches by name only.
+| Condition | Effect | Sound |
+| --- | --- | --- |
+| `CRITICAL` on `WOUND` or `HEAL`, target is not the player | Counted for the fight summary. | `at_bam_babam.mp3` with `/clf allcrits` (and `/clf sound`). |
+| Same, `/clf splash` enabled | Shows a `CRIT <amount>` splash (green for heals) that fades out. | None. |
 
-| Trigger | Own flag | Source/destination condition | Spell ID(s) | Name fallback | Sound |
-| --- | --- | --- | --- | --- | --- |
-| Mana Tide Totem summoned (`SPELL_SUMMON`) | `ManaTideSoundFlag` | Source is a party or raid member. | `16190` | `Mana Tide Totem`, `Totem der Manaflut` | `Manatide.mp3` |
-| Bloodlust/Heroism received (`SPELL_AURA_APPLIED`) | `BloodlustSoundFlag` | Destination is the player. | `27689` (Horde), `23682` (Alliance) | `Bloodlust`, `Heroism`, `Blutrausch`, `Heldentum` | `Bloodlust.mp3` |
-| Innervate received | `InnervateSoundFlag` | Destination is the player. | `29166` | `Innervate`, `Anregen` | `Innervate.mp3` |
-| Power Infusion received | `PowerInfusionSoundFlag` | Destination is the player. | `10060` | `Power Infusion`, `Seele der Macht` | `Surprise.mp3` |
-| Blessing of Protection received | `BlessingOfProtectionSoundFlag` | Destination is the player. | `1022` | `Blessing of Protection`, `Segen des Schutzes` | `Bubble.mp3` |
-| Divine Intervention received | `DivineInterventionSoundFlag` | Destination is the player. | `19752` | `Divine Intervention`, `Göttliches Eingreifen` | `divineInt.mp3` |
-| Soulstone Resurrection buff received | `SoulstoneSoundFlag` | Destination is the player. | `20707` | `Soulstone Resurrection`, `Seelenstein Auferstehung` | `soulstone.mp3` |
-| Drums of Battle received | `DrumsSoundFlag` | Destination is the player. | `35476` | `Drums of Battle`, `Greater Drums of Battle`, `Trommeln der Schlacht`, `Große Trommeln der Schlacht` | `dkRapL.mp3` |
-| Pain Suppression received | `PainSuppressionSoundFlag` | Destination is the player. | `402004` | `Pain Suppression`, `Schmerzunterdrückung` | `Painsup.mp3` |
-| Hymn of Hope received | `HymnOfHopeSoundFlag` | Destination is the player. | none | `Hymn of Hope`, `Hymne der Hoffnung` | `HymnOfHope.mp3` |
-| Evocation received | `EvocationSoundFlag` | Destination is the player. | `12051` | `Evocation`, `Hervorrufung` | `evo.mp3` |
-| Mage Table cast (`SPELL_CAST_SUCCESS`) | `MageTableSoundFlag` | Source is a party/raid member; at most once per 100s (shared cooldown gate). | `43987` | `Ritual of Refreshment`, `Tischlein deck dich` | `Table.mp3` |
-| Warlock Healthstone ritual cast (`SPELL_CAST_SUCCESS`) | `HealthstoneSoundFlag` | Source is a party/raid member; at most once per 60s (shared cooldown gate). | `29893` | `Ritual of Souls`, `Ritual der Seelen` | `healthstone.mp3` |
+`UNIT_COMBAT` reports every crit on the target, not only the player's:
+in a group, other players' crits count too. Crits on mobs other than the
+target are not seen.
+
+## Fight summary
+
+`ENCOUNTER_END` with `/clf summary` (on by default): once out of combat,
+prints `CritLog Forever: <boss> - damage X (Y DPS), healing Z, N crits on
+your target` for the newest boss session.
+
+## Not available in WoW Forever
+
+These features need the combat log and are disabled. Their commands
+(`/clf level`, `whitehit`, `xtreme`, `aura`, `bosskill`) only print a
+notice:
+
+- level filter for crits
+- white-hit (melee/ranged) records
+- extreme-hit sound (`Xtreme.mp3`)
+- aura and ability sounds (Bloodlust, Innervate, Mana Tide, ...)
+- boss killing-blow output
 
 ## Deaths
 
-`PlayerSoundFlag` (`/cl player`, on by default) and `BossSoundFlag`
-(`/cl boss`, off by default) are plain on/off flags. The Damage Dealer/Tank/Healer groups each use a
-**detection mode** instead (`CritLogDB.<Kind>DetectionMode`, a dropdown
-in the Death Sounds panel, one of `CritLog.Constants.detectionModes`);
-setting all three to `none` is the equivalent of a master switch.
+`PlayerSoundFlag` (`/clf player`, on by default) and `BossSoundFlag`
+(`/clf boss`, off by default) are plain on/off flags. The Damage
+Dealer/Tank/Healer groups each use a **detection mode**
+(`CritLogForeverDB.<Kind>DetectionMode`, a dropdown in the Death Sounds
+panel):
 
 | Mode | Meaning |
 | --- | --- |
 | `none` | Sound never plays for this category. |
-| `experimental` (shown as "Role" in the options panel) | Only the live assigned-role check counts; the name roster is ignored. |
-| `roster` | Only a name in `CritLogDB.playerGroups.<kind>` counts; the live check is ignored. |
+| `experimental` (shown as "Role" in the options panel) | Only the assigned group role counts; the name roster is ignored. |
+| `roster` | Only a name in `CritLogForeverDB.playerGroups.<kind>` counts. |
 | `both` | Either one counts - the default. |
 
-`/cl healer`/`dps`/`tank` toggle between `none` and `both` only;
-`experimental`/`roster` need the options panel dropdown. `/cl boss` is a
-plain toggle, not a mode.
+`/clf healer`/`dps`/`tank` toggle between `none` and `both` only.
 
-| Dead unit | Live check | Sound |
+| Trigger | Condition | Sound |
 | --- | --- | --- |
-| Player | `/cl player` enabled | `Toni.mp3` |
-| Not currently assigned Tank or Healer (`isAssignedDps`), any class | `DpsDetectionMode` matches | `wilhelm.ogg` |
-| Live classification `worldboss` (`isClassifiedBoss`) | `BossSoundFlag` enabled | `FFX.mp3` |
-| Assigned raid role Tank (`isAssignedTank`) | `TankDetectionMode` matches | `Tank.mp3` |
-| Assigned raid role Healer (`isAssignedHealer`, any class) | `HealDetectionMode` matches | `Angels.mp3` |
+| `PLAYER_DEAD` | `/clf player` enabled | `Toni.mp3` |
+| Party/raid member changes from alive to dead (`UNIT_HEALTH`/`UNIT_FLAGS`, `UnitIsDeadOrGhost`) | Role not Tank/Healer, or in the dps roster; `DpsDetectionMode` matches | `wilhelm.ogg` |
+| Same | Role Tank or in the tank roster; `TankDetectionMode` matches | `Tank.mp3` |
+| Same | Role Healer or in the heal roster; `HealDetectionMode` matches | `Angels.mp3` |
+| `ENCOUNTER_END` with success | `/clf boss` enabled | `FFX.mp3` |
 
-Hunter's Feign Death fires a real `UNIT_DIED`. Checked first in
-`HandleDeath` via a live `UnitBuff` scan on the resolved group token
-(`hasFeignDeathBuff`, spell id `5384`, ID-first-then-name-fallback). If
-present, the death is ignored entirely (no player, role, boss or
-killing-blow output).
-
-The live dps/tank/healer checks resolve the dying player's unit token via
-`findGroupUnitToken()` (`Core/CombatLog.lua`), which checks
-`party1-4`/`raid1-40`/`player` directly by GUID (not target/nameplates,
-unlike `findUnitToken()` used for enemy NPCs - see the boss/level-filter
-rows above). That token must pass `UnitIsPlayer()` and
-`UnitInParty()`/`UnitInRaid()`. When the detection mode is `experimental`,
-failing any of these means no sound at all - the name roster is only
-consulted in `roster`/`both` mode.
-
-The name roster matches purely on `destName`, independent of group
-membership. `findUnitToken()` is still tried for the dying GUID regardless
-of mode; if it resolves to something confirmed not a player, the roster
-match is suppressed (guards against an NPC coincidentally sharing a
-display name with a rostered player). An unresolved token doesn't
-suppress the roster match. Boss detection only accepts the `"worldboss"`
-classification, no name-list fallback.
-
-The three death-sound rosters (`playerGroups.dps`/`tank`/`heal`) are
-editable per character: `/cl options` → "Death Sounds..." → "Roster
-Settings..." shows each with Add/Rename/Remove controls. `CritLogDB.playerGroups` is a per-character copy, seeded once
-from code defaults on first load (`migratePlayerGroups()`); only the
-`CritLogDB` copy is read or written afterward.
+Feign Death (`UnitIsFeignDeath`) doesn't count. A member whose state
+wasn't known yet (joined the group, loading screen) only gets a baseline,
+never a sound. The rosters are editable via `/clf options` ->
+"Death Sounds..." -> "Roster Settings...".
 
 ## Raid-leader chat
 
-`CHAT_MSG_RAID_LEADER`, no feature flag (`/cl sound` doesn't disable
+`CHAT_MSG_RAID_LEADER`, no feature flag (`/clf sound` doesn't disable
 these).
 
 | Case-insensitive message | Reaction |
@@ -159,9 +129,9 @@ these).
 ## Raid/party/guild chat (lottery)
 
 `CHAT_MSG_RAID`, `CHAT_MSG_PARTY`, and `CHAT_MSG_GUILD`, gated by
-`GambleSoundFlag` (`/cl gamble`). Reacts to a fixed announcement phrase
+`GambleSoundFlag` (`/clf gamble`). Reacts to a fixed announcement phrase
 from a third-party lottery addon (e.g. CrossGambling) - a chat-string
-match only, CritLog does not run or understand any lottery itself.
+match only, CritLog Forever does not run or understand any lottery itself.
 
 | Raid/party/guild chat message contains | Reaction |
 | --- | --- |
@@ -169,7 +139,7 @@ match only, CritLog does not run or understand any lottery itself.
 
 ## Rolls
 
-`CHAT_MSG_SYSTEM`, gated by `RollSoundFlag` (`/cl roll`). Reacts to any
+`CHAT_MSG_SYSTEM`, gated by `RollSoundFlag` (`/clf roll`). Reacts to any
 `/roll` starting at 1 - a plain 1-100 roll or a custom range (e.g.
 `/roll 1-1000`); a loot roll with a different minimum (e.g. `/roll 1 5`)
 is ignored. Matching requires a `"roll"`/`"ürfel"` substring anywhere in
@@ -191,31 +161,19 @@ parsed numbers into a sound.
 The percentage bands are evaluated after the exact values, and are
 unreachable for a small custom range.
 
-## Other code paths
-
-| Function | Status |
-| --- | --- |
-| Boss killing-blow output | `BossKillFlag` (main panel checkbox or `/cl bosskill`, on by default). Prints `<last damager> killed <boss>` when a `worldboss` unit's `UNIT_DIED` fires; the last damager comes from a per-GUID cache of the most recent `_DAMAGE` source. |
-
 ## Stored data
 
-`CritLogDB` is stored per character:
+`CritLogForeverDB` is stored per character:
 
-- `records.damage`/`records.whiteHit`/`records.heal`: up to
-  `Constants.maxTrackedEntries` (10) entries each, sorted highest-first,
-  each with an amount, target, and (except white-hit) the ability name.
-  Only the top `Constants.maxDisplayEntries` (5) are shown in the options
-  panel's Highscore List popup. Individually deletable there, or
-  clearable a whole category at a time via `/cl reset damage/whitehit/heal`;
-  "Reset Everything" and `/cl reset` clear every category. Every delete and
-  reset asks for confirmation first (`StaticPopupDialogs`).
-- the legacy single-value fields (`DamageAbilityCrit`, `DAC_Name`, ...) -
-  one-time migration sources for `records`, not used otherwise
+- `records.damage`/`records.bossDps`/`records.heal`: up to
+  `Constants.maxTrackedEntries` (10) fight entries each, sorted
+  highest-first, with amount, top spell (damage/heal) and fight name. The
+  top `Constants.maxDisplayEntries` (5) are shown in the options panel's
+  Highscore List popup, individually deletable there or cleared per
+  category with `/clf reset damage/bossdps/heal`; `/clf reset` clears
+  everything. Every delete and reset asks for confirmation.
+- `dmEpoch`: damage-meter epoch used in the session keys
 - `SchemaVersion`: index into the ordered `MIGRATIONS` list in
   `Persistence/Database.lua`; each migration runs once per character
-- `Version`, `PostChannel` (default `FOR_ME`) and `PostWhisperTarget`: the
-  stored addon version and the Highscore List's posting destination/target
+- `Version`, `PostChannel` (default `FOR_ME`) and `PostWhisperTarget`
 - all command toggles
-
-Known storage and event-handling issues are listed in the
-[project README](../README.md#known-technical-issues-and-risks).

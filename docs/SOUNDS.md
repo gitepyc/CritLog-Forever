@@ -15,21 +15,21 @@ nominal ~160 kbps. Duration and bitrate values below come from `ffprobe`.
 
 | Logical function | Filename | Trigger |
 | --- | --- | --- |
-| Crit/highscore | `at_bam_babam.mp3` | Critical hit or new highscore |
+| Crit/highscore | `at_bam_babam.mp3` | Crit on the target (`/clf allcrits`) or new fight highscore |
 | Ready check | `Ready.mp3` | `READY_CHECK` |
-| Extreme hit | `Xtreme.mp3` | Damage above 9,000; off by default (`/cl xtreme`) |
-| Mana Tide | `Manatide.mp3` | Party/raid member summons Mana Tide Totem |
-| Bloodlust | `Bloodlust.mp3` | Player receives Bloodlust/Heroism |
-| Innervate | `Innervate.mp3` | Player receives Innervate |
-| Power Infusion | `Surprise.mp3` | Player receives Power Infusion |
-| Blessing of Protection | `Bubble.mp3` | Player receives Blessing of Protection |
-| Divine Intervention | `divineInt.mp3` | Player receives Divine Intervention |
-| Soulstone | `soulstone.mp3` | Player receives the Soulstone buff (not the resurrection itself) |
+| Extreme hit | `Xtreme.mp3` | Not available in WoW Forever (needs the combat log) |
+| Mana Tide | `Manatide.mp3` | Party/raid member summons Mana Tide Totem (not available in WoW Forever) |
+| Bloodlust | `Bloodlust.mp3` | Player receives Bloodlust/Heroism (not available in WoW Forever) |
+| Innervate | `Innervate.mp3` | Player receives Innervate (not available in WoW Forever) |
+| Power Infusion | `Surprise.mp3` | Player receives Power Infusion (not available in WoW Forever) |
+| Blessing of Protection | `Bubble.mp3` | Player receives Blessing of Protection (not available in WoW Forever) |
+| Divine Intervention | `divineInt.mp3` | Player receives Divine Intervention (not available in WoW Forever) |
+| Soulstone | `soulstone.mp3` | Player receives the Soulstone buff (not the resurrection itself) (not available in WoW Forever) |
 | Player death | `Toni.mp3` | Player dies |
-| Damage Dealer death | `wilhelm.ogg` | Live: not currently assigned Tank or Healer (any class); and/or Damage Dealer roster, per detection mode - see `docs/BEHAVIOR.md` |
-| Tank death | `Tank.mp3` | Live assigned Tank role and/or tank roster, per detection mode |
-| Healer death | `Angels.mp3` | Live assigned Healer role (any class) and/or Healer roster, per detection mode |
-| Boss death | `FFX.mp3` | Live boss-level-mob classification (`worldboss`) |
+| Damage Dealer death | `wilhelm.ogg` | Group member dies; role not Tank/Healer and/or Damage Dealer roster, per detection mode - see `docs/BEHAVIOR.md` |
+| Tank death | `Tank.mp3` | Group member dies; assigned Tank role and/or tank roster, per detection mode |
+| Healer death | `Angels.mp3` | Group member dies; assigned Healer role and/or Healer roster, per detection mode |
+| Boss death | `FFX.mp3` | Successful `ENCOUNTER_END` (`/clf boss`) |
 | Raid end | `raidend.mp3` | Matching raid-leader message |
 | Wipe | `wipe.mp3` | Matching raid-leader message |
 | Lottery | `lottery.mp3` | Matching CrossGambling message in raid/party/guild chat |
@@ -39,10 +39,10 @@ nominal ~160 kbps. Duration and bitrate values below come from `ffprobe`.
 | Roll (69) | `roll69.mp3` | `/roll` result is exactly 69 |
 | Roll (95 band) | `roll95.mp3` | `/roll` result at or above 92% of the max, below the max (on 1-100: 92-99) |
 | Roll (100) | `roll100.mp3` | `/roll` result equals the max (any roll starting at 1) |
-| Drums of Battle | `dkRapL.mp3` | Player receives Drums of Battle |
-| Pain Suppression | `Painsup.mp3` | Player receives Pain Suppression (SoD Priest rune) |
-| Hymn of Hope | `HymnOfHope.mp3` | Player receives Hymn of Hope |
-| Evocation | `evo.mp3` | Player receives Evocation |
+| Drums of Battle | `dkRapL.mp3` | Player receives Drums of Battle (not available in WoW Forever) |
+| Pain Suppression | `Painsup.mp3` | Player receives Pain Suppression (SoD Priest rune) (not available in WoW Forever) |
+| Hymn of Hope | `HymnOfHope.mp3` | Player receives Hymn of Hope (not available in WoW Forever) |
+| Evocation | `evo.mp3` | Player receives Evocation (not available in WoW Forever) |
 | Mage Table | `Table.mp3` | Party/raid member casts Ritual of Refreshment (max once per 100s) |
 | Warlock Healthstone ritual | `healthstone.mp3` | Party/raid member casts Ritual of Souls (max once per 60s) |
 
