@@ -104,7 +104,39 @@ end
 -- Session IDs restart with the client's damage meter (login, meter reset),
 -- so the record key adds CritLogForeverDB.dmEpoch and the fight name.
 local function sessionKey(session)
-    return CritLogForeverDB.dmEpoch..":"..session.id..":"..session.name
+    return (CritLogForeverDB.dmEpoch or 0)..":"..session.id..":"..session.name
+end
+
+-- Sessions stay in the client's damage meter after their highscore entry
+-- is deleted or reset, so a later scan would add them again. Two sets in
+-- CritLogForeverDB, both keyed by sessionKey and cleared in NewEpoch:
+--   seenSessions[key]          every session a scan in this epoch looked at
+--   dismissedSessions[kind][key]  sessions a scan must not record for `kind`
+local function seenSet()
+    CritLogForeverDB.seenSessions = CritLogForeverDB.seenSessions or {}
+    return CritLogForeverDB.seenSessions
+end
+
+local function dismissedSet(kind)
+    CritLogForeverDB.dismissedSessions = CritLogForeverDB.dismissedSessions or {}
+    CritLogForeverDB.dismissedSessions[kind] = CritLogForeverDB.dismissedSessions[kind] or {}
+    return CritLogForeverDB.dismissedSessions[kind]
+end
+
+-- Keeps one session out of a category's highscores (a deleted entry).
+function CritLog.DamageMeter.Dismiss(kind, key)
+    if key then
+        dismissedSet(kind)[key] = true
+    end
+end
+
+-- Keeps every session seen so far out of a category's highscores (a
+-- reset); only fights after this point are recorded again.
+function CritLog.DamageMeter.DismissAllSeen(kind)
+    local dismissed = dismissedSet(kind)
+    for key in pairs(seenSet()) do
+        dismissed[key] = true
+    end
 end
 
 -- One pass over the recent sessions. Returns true if anything was still
@@ -113,11 +145,14 @@ local function scanSessions()
     local sessions, hadSecret = recentSessions()
     local kinds = CritLog.Constants.recordKinds
     local newTops = {}
+    local seen = seenSet()
 
     for _, session in ipairs(sessions) do
+        local key = sessionKey(session)
+        seen[key] = true
         for _, kind in ipairs(CritLog.Constants.recordOrder) do
             local kindDef = kinds[kind]
-            if session.isBoss or not kindDef.bossOnly then
+            if not dismissedSet(kind)[key] and (session.isBoss or not kindDef.bossOnly) then
                 local amount, spellName = readMine(session.id, kindDef)
                 if amount == SECRET then
                     hadSecret = true
@@ -126,20 +161,24 @@ local function scanSessions()
                         amount = amount,
                         name = spellName or "-",
                         target = session.name,
-                        session = sessionKey(session),
+                        session = key,
                     }, CritLog.Constants.maxTrackedEntries)
                     if isNewTop then
-                        table.insert(newTops, kind)
+                        newTops[kind] = true
                     end
                 end
             end
         end
     end
 
-    if #newTops > 0 then
-        for _, kind in ipairs(newTops) do
+    local announced = false
+    for _, kind in ipairs(CritLog.Constants.recordOrder) do
+        if newTops[kind] then
             print("CritLog Forever: new highscore! "..CritLog.Records.formatRecordTextColored(kind, 1))
+            announced = true
         end
+    end
+    if announced then
         CritLog:PlayCritSound()
     end
     CritLog:RefreshTitanPanelButton()
@@ -219,7 +258,7 @@ end
 -- by PLAYER_REGEN_ENABLED prints the summary. If combat already ended,
 -- start a read here.
 function CritLog.DamageMeter.OnEncounterEnd(encounterName, success, crits)
-    if success ~= 1 then
+    if isSecret(success) or success ~= 1 then
         return
     end
     pendingSummary = { name = encounterName, crits = crits }
@@ -231,4 +270,6 @@ end
 -- Session IDs start over: new login or a damage meter reset.
 function CritLog.DamageMeter.NewEpoch()
     CritLogForeverDB.dmEpoch = (CritLogForeverDB.dmEpoch or 0) + 1
+    CritLogForeverDB.seenSessions = {}
+    CritLogForeverDB.dismissedSessions = {}
 end

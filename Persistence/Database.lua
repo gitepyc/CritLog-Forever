@@ -1,10 +1,8 @@
 local _, CritLog = ...
 
--- Back-filled into CritLogForeverDB on first load and after every
--- version change (see SetDefaults). WhiteHitFlag/XtremeSoundFlag/the aura
--- flags/LevelFilterFlag/BossKillFlag belong to features the combat log
--- block disables on WoW Forever; they stay so the greyed-out options keep
--- a value.
+-- Scalar defaults, back-filled into CritLogForeverDB on first load and
+-- after every version change (see SetDefaults). Tables (roster, records,
+-- dismissed/seen damage meter sessions) are seeded by MIGRATIONS below.
 local DEFAULTS = {
     SoundFlag = true,
     AllCritFlag = false,
@@ -102,6 +100,17 @@ local function seedDetectionModes()
     end
 end
 
+-- Damage meter sessions kept out of the highscores after a delete or reset
+-- (dismissed, per category) and the sessions scanned in the current epoch
+-- (seen); see Core/DamageMeter.lua.
+local function seedSessionSets()
+    CritLogForeverDB.seenSessions = CritLogForeverDB.seenSessions or {}
+    CritLogForeverDB.dismissedSessions = CritLogForeverDB.dismissedSessions or {}
+    for _, kind in ipairs(CritLog.Constants.recordOrder) do
+        CritLogForeverDB.dismissedSessions[kind] = CritLogForeverDB.dismissedSessions[kind] or {}
+    end
+end
+
 -- Migrations, in the order they run. CritLogForeverDB.SchemaVersion (see
 -- SetDefaults below) is this table's index after a migration has run, so
 -- each one runs at most once per character. Append new migrations; never
@@ -110,6 +119,7 @@ local MIGRATIONS = {
     migratePlayerGroups,
     seedRecords,
     seedDetectionModes,
+    seedSessionSets,
 }
 
 function CritLog:SetDefaults()
@@ -130,7 +140,7 @@ function CritLog:SetDefaults()
     end
 
     -- DEFAULTS above only back-fills scalar fields; the migrations below
-    -- seed the roster, record lists and detection modes.
+    -- seed the roster, record lists, detection modes and session sets.
     CritLogForeverDB.SchemaVersion = CritLogForeverDB.SchemaVersion or 0
     for schemaVersion, migrate in ipairs(MIGRATIONS) do
         if CritLogForeverDB.SchemaVersion < schemaVersion then
@@ -151,7 +161,10 @@ end
 -- Removes a single entry from a category's list by its position (1 =
 -- highest) - for discarding one false positive without touching the rest.
 function CritLog:RemoveRecordEntry(kind, index)
-    table.remove(CritLogForeverDB.records[kind], index)
+    local entry = table.remove(CritLogForeverDB.records[kind], index)
+    if entry and CritLog.DamageMeter then
+        CritLog.DamageMeter.Dismiss(kind, entry.session)
+    end
     self:RefreshTitanPanelButton()
 end
 
@@ -160,6 +173,9 @@ end
 -- removal is RemoveRecordEntry above.
 function CritLog:ResetRecord(kind)
     CritLogForeverDB.records[kind] = {}
+    if CritLog.DamageMeter then
+        CritLog.DamageMeter.DismissAllSeen(kind)
+    end
     self:RefreshTitanPanelButton()
 end
 
