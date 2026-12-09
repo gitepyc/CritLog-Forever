@@ -1,6 +1,6 @@
 local _, CritLog = ...
 
-CritLog.soundPath = "Interface/AddOns/CritLogForever/sounds/"
+CritLog.soundPath = "Interface/AddOns/CritLogForever/media/sounds/"
 
 CritLog.Constants = {
     -- Options for the dps/tank/heal death-sound detection mode dropdowns

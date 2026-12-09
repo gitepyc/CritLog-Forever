@@ -53,7 +53,7 @@ nominal ~160 kbps. Duration and bitrate values below come from `ffprobe`.
 Each trigger plays one fixed file. See [BEHAVIOR.md](BEHAVIOR.md) for the
 complete trigger conditions.
 
-## Catalog (`sounds/`)
+## Catalog (`media/sounds/`)
 
 | File | Duration | Bitrate | Size | Used by |
 | --- | ---: | ---: | ---: | --- |

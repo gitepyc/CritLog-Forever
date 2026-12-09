@@ -1,7 +1,7 @@
 # Behavior and Triggers
 
 This page describes when CritLog Forever reacts and which sound file the
-current code requests. All sounds live under `sounds/`.
+current code requests. All sounds live under `media/sounds/`.
 
 WoW Forever blocks `COMBAT_LOG_EVENT_UNFILTERED` for addons, so every
 combat feature uses other sources: the built-in damage meter
@@ -16,7 +16,7 @@ WoW event
   -> registered CritLog Forever handler (Events.lua)
   -> configuration flag and hard-coded condition
   -> database change and/or chat output
-  -> PlaySoundFile(CritLogForever/sounds/<filename>, "Master")
+  -> PlaySoundFile(CritLogForever/media/sounds/<filename>, "Master")
 ```
 
 All sounds use the `Master` audio channel, no independent volume control.

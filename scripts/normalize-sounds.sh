@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Normalizes every sound file in sounds/ to a consistent loudness, sample
+# Normalizes every sound file in media/sounds/ to a consistent loudness, sample
 # rate, and bitrate, in place - same filename/extension/codec family in and
 # out (mp3 stays mp3, ogg stays ogg, wav stays wav), so Core/Constants.lua's
 # sound-file references never need to change.
@@ -14,7 +14,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-docker run --rm --entrypoint bash -v "$PWD/sounds":/sounds linuxserver/ffmpeg -c '
+docker run --rm --entrypoint bash -v "$PWD/media/sounds":/sounds linuxserver/ffmpeg -c '
 set -euo pipefail
 shopt -s nullglob
 

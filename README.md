@@ -119,8 +119,8 @@ Single highscore entries can be deleted, and the list posted to chat, under
 ├── tests/                # busted specs and the lint/test container
 ├── scripts/              # lint.sh, release and sound tooling
 ├── .github/workflows/    # Lint/test and release workflows (GitHub and Forgejo)
-├── media/                # Addon icon
-└── sounds/
+└── media/                # Addon icon
+    └── sounds/           # Sound files (see docs/SOUNDS.md)
 ```
 
 `Core/Filters.lua` and `Core/Records.lua` take already-resolved values and
