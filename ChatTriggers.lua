@@ -1,6 +1,13 @@
 local _, CritLog = ...
 
+local function isSecret(value)
+    return issecretvalue ~= nil and issecretvalue(value)
+end
+
 function CritLog:CHAT_MSG_RAID_LEADER(message)
+    if isSecret(message) then
+        return
+    end
     local lowerMessage = string.lower(message)
 
     if tContains(self.Constants.chatTriggers.raidEnd, lowerMessage) then
@@ -15,6 +22,9 @@ end
 -- Matches a third-party lottery addon's chat announcement (e.g.
 -- CrossGambling), not anything CritLog itself understands or runs.
 local function handleGambleMessage(message)
+    if isSecret(message) then
+        return
+    end
     if not CritLogForeverDB.GambleSoundFlag then
         return
     end
@@ -41,6 +51,9 @@ end
 -- English/German phrasing) plus the trailing "N (min-max)" numbers, since
 -- the exact wording differs by who rolled and by locale.
 function CritLog:CHAT_MSG_SYSTEM(message)
+    if isSecret(message) then
+        return
+    end
     if not CritLogForeverDB.RollSoundFlag then
         return
     end

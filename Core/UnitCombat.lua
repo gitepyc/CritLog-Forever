@@ -72,14 +72,19 @@ function CritLog.UnitCombat.OnCombatStart()
 end
 
 function CritLog:UNIT_COMBAT(unit, event, flagText, amount)
-    if unit ~= "target" or isSecret(event) or isSecret(flagText) then
+    if isSecret(unit) or isSecret(event) or isSecret(flagText) then
+        return
+    end
+    if unit ~= "target" then
         return
     end
     if flagText ~= "CRITICAL" or (event ~= "WOUND" and event ~= "HEAL") then
         return
     end
     -- Targeting yourself turns "target" into damage/heals you receive.
-    if UnitIsUnit("target", "player") then
+    local targetGUID = UnitGUID("target")
+    local playerGUID = UnitGUID("player")
+    if isSecret(targetGUID) or isSecret(playerGUID) or targetGUID == playerGUID then
         return
     end
 

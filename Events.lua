@@ -8,9 +8,10 @@ local frame = CreateFrame("Frame")
 
 -- WoW Forever blocks the combat log for addons (registering
 -- COMBAT_LOG_EVENT_UNFILTERED raises ADDON_ACTION_FORBIDDEN). Features
--- that only the combat log could drive (aura sounds, white-hit/xtreme
--- crits, killing blows, level filter) stay greyed out in the options -
--- see UI/Shared.lua's needsCombatLog handling.
+-- that only the combat log could drive (aura sounds, white-hit and
+-- xtreme crits) have their option rows grayed out, see UI/Shared.lua's
+-- needsCombatLog handling. The other combat-log-only commands just print
+-- a notice.
 CritLog.combatLogRestricted = true
 
 frame:RegisterEvent("PLAYER_LOGIN")

@@ -42,13 +42,14 @@ CritLog.Constants = {
         { label = "Raid", value = "RAID" },
         { label = "Whisper", value = "WHISPER" },
     },
-    -- Top-N per highscore category instead of a single value, so
-    -- highscores are a real list (each entry individually deletable in the
-    -- options panel) rather than just the current best. Tracked and
-    -- displayed counts are deliberately different: tracking more than is
-    -- shown means deleting a couple of bad entries (e.g. false positives)
-    -- doesn't need brand new crits to refill the visible list - the
-    -- next-best already-tracked entries just shift into view immediately.
+    -- Top-N per record category (fight damage, boss DPS, fight healing)
+    -- instead of a single value, so records are a real list (each entry
+    -- individually deletable in the options panel) rather than just the
+    -- current best. Tracked and displayed counts differ: tracking more
+    -- than is shown means deleting a couple of bad entries (e.g. false
+    -- positives) doesn't need brand new fights to refill the visible
+    -- list - the next-best already-tracked entries just shift into view
+    -- immediately.
     maxTrackedEntries = 10,
     maxDisplayEntries = 5,
     sounds = {
@@ -88,9 +89,7 @@ CritLog.Constants = {
     -- Display labels for the three roster categories - Persistence's
     -- migration and UI/RosterPanel.lua both need a consistent name/order
     -- for them.
-    -- Key `dps` (Persistence/Database.lua's migrateMeleeToDps renames an
-    -- existing character's `melee`) and `heal` (migratePriestToHeal
-    -- renames `priest`) reflect the real role-based live check
+    -- Keys `dps` and `heal` reflect the real role-based live check
     -- (isAssignedDps/isAssignedHealer), not a class guess.
     rosterKinds = {
         dps = { label = "Damage Dealer" },

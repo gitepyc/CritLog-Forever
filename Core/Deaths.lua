@@ -98,23 +98,23 @@ end
 function CritLog.Deaths.Baseline()
     deadByGUID = {}
     forEachGroupUnit(function(unit)
-        if UnitIsUnit(unit, "player") then
+        local guid = unitGUID(unit)
+        local playerGUID = unitGUID("player")
+        if not guid or not playerGUID or guid == playerGUID then
             return
         end
-        local guid = unitGUID(unit)
-        if guid then
-            deadByGUID[guid] = isDead(unit)
-        end
+        deadByGUID[guid] = isDead(unit)
     end)
 end
 
 -- UNIT_HEALTH/UNIT_FLAGS for any unit; only party/raid tokens matter.
 function CritLog.Deaths.OnUnitChanged(unit)
-    if not isGroupUnit(unit) or UnitIsUnit(unit, "player") then
+    if isSecret(unit) or not isGroupUnit(unit) then
         return
     end
     local guid = unitGUID(unit)
-    if not guid then
+    local playerGUID = unitGUID("player")
+    if not guid or not playerGUID or guid == playerGUID then
         return
     end
     local dead = isDead(unit)
@@ -135,6 +135,9 @@ function CritLog.Deaths.OnPlayerDead()
 end
 
 function CritLog.Deaths.OnEncounterEnd(success)
+    if isSecret(success) then
+        return
+    end
     if success == 1 and CritLogForeverDB.BossSoundFlag then
         CritLog:PlaySound(CritLog.Constants.sounds.bossDeath)
     end
