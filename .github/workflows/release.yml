@@ -17,10 +17,29 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Require a tag ref
+        run: |
+          case "${GITHUB_REF}" in
+            refs/tags/*) ;;
+            *)
+              echo "This workflow must run on a tag (got '${GITHUB_REF}'). Re-run it with a tag selected." >&2
+              exit 1
+              ;;
+          esac
+
       - name: Check out (full history)
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify tag matches TOC version
+        run: |
+          TOC_VERSION=$(sed -n 's/^## Version:[[:space:]]*//p' CritLogForever.toc | head -n 1 | tr -d '\r[:space:]')
+          if [ "$TOC_VERSION" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag '${GITHUB_REF_NAME}' does not match '## Version:' ('${TOC_VERSION}') in CritLogForever.toc" >&2
+            exit 1
+          fi
 
       - name: Install tools
         run: |
@@ -41,7 +60,9 @@ jobs:
 
       - name: Build zip
         run: |
-          curl -fsSL https://raw.githubusercontent.com/BigWigsMods/packager/master/release.sh -o "$RUNNER_TEMP/release.sh"
+          # Pinned to the commit of packager tag v2.7.0.
+          PACKAGER_REF=01e8631a69c69d7654c788d152630d5fed9e3812
+          curl -fsSL "https://raw.githubusercontent.com/BigWigsMods/packager/${PACKAGER_REF}/release.sh" -o "$RUNNER_TEMP/release.sh"
           # -d: build only, the upload happens below for both forges
           bash "$RUNNER_TEMP/release.sh" -d -r "$PWD/.release"
           ls -l .release
@@ -92,11 +113,30 @@ jobs:
             --argjson pre "$PRERELEASE" \
             '{tag_name:$tag, name:$name, body:$body, draft:false, prerelease:$pre}')
 
-          RESP=$(curl -fsS -X POST "$API/releases" \
+          HTTP=$(curl -sS -o "$RUNNER_TEMP/resp.json" -w '%{http_code}' -X POST "$API/releases" \
             -H "Authorization: token ${GITHUB_TOKEN}" \
             -H "Content-Type: application/json" \
             -d "$BODY")
-          ID=$(echo "$RESP" | jq -r '.id')
+          case "$HTTP" in
+            200 | 201) ;;
+            409 | 422)
+              # Re-run: the release may already exist (GitHub 422, Forgejo 409).
+              echo "Release creation returned HTTP $HTTP, looking up existing release for $TAG"
+              HTTP=$(curl -sS -o "$RUNNER_TEMP/resp.json" -w '%{http_code}' "$API/releases/tags/$TAG" \
+                -H "Authorization: token ${GITHUB_TOKEN}")
+              if [ "$HTTP" != "200" ]; then
+                echo "release creation failed and no existing release found for $TAG (HTTP $HTTP)" >&2
+                cat "$RUNNER_TEMP/resp.json" >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "release creation failed (HTTP $HTTP)" >&2
+              cat "$RUNNER_TEMP/resp.json" >&2
+              exit 1
+              ;;
+          esac
+          ID=$(jq -r '.id' "$RUNNER_TEMP/resp.json")
           [ -n "$ID" ] && [ "$ID" != "null" ] || { echo "release creation failed" >&2; exit 1; }
 
           NAME=$(basename "$ZIP")

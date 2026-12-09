@@ -4,9 +4,11 @@
 # both explicitly skipped below) to start with `type: ` matching one of the
 # groups in [git] commit_parsers. See scripts/update-changelog.sh (local,
 # pre-tag) and .github/workflows/release.yml (CI, post-tag) for the two
-# places this runs. Both pass the range `<HISTORY_BASE>..HEAD`, where
-# HISTORY_BASE is the last commit of the original CritLog this addon was
-# forked from, so its history never shows up here.
+# places this runs. The local script passes `<HISTORY_BASE>..HEAD`; the
+# workflow passes `<previous real tag>..<tag>` and falls back to
+# `<HISTORY_BASE>..<tag>` for the first release. HISTORY_BASE is the last
+# commit of the original CritLog this addon was forked from, so its history
+# never shows up here.
 
 [changelog]
 header = """# Changelog

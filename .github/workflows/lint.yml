@@ -6,8 +6,13 @@ name: Lint and test
 
 on:
   push:
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -22,7 +27,7 @@ jobs:
           if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
           $SUDO apt-get update -qq
           $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            lua5.1 liblua5.1-0-dev luarocks build-essential unzip
+            curl ca-certificates lua5.1 liblua5.1-0-dev luarocks build-essential unzip
           $SUDO luarocks --lua-version=5.1 install luacheck
           $SUDO luarocks --lua-version=5.1 install busted
 
