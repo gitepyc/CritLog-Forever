@@ -39,15 +39,18 @@ asks for:
   prerelease pending in-game verification (dotted number, so version
   precedence sorts correctly - not a bare `-dev` suffix). Both live on
   `main`.
-- To release: bump `CritLogForever.toc`'s `## Version:` and commit it as
+- To release: set `CritLogForever.toc`'s `## Version:` to exactly the tag
+  name (without a leading `v`) and commit it as
   `chore: bump version to X.Y.Z for release`, tag it, run
   `scripts/update-changelog.sh`, amend the result into the same commit,
   move the tag onto the amended commit, then push `main` and the tag (see
   the script's header comment for the exact sequence). This way the
   generated `CHANGELOG.md` section reads the tag's real commit date.
 - `.github/workflows/release.yml` packages the addon and creates the
-  release, marked as a prerelease whenever the tag contains a `-`. It runs
-  on GitHub; on Forgejo only when the repository variable
+  release, marked as a prerelease whenever the tag contains a `-`. It
+  refuses to run unless the ref is a tag, and it fails when the TOC
+  `## Version:` differs from the tag name, so bump the TOC before tagging.
+  It runs on GitHub; on Forgejo only when the repository variable
   `FORGEJO_RELEASE` is `true`, so a mirrored tag is released once.
 - Keep incrementing `-dev.N` for the same target version across iterations -
   only bump the version itself when starting toward a genuinely new target,

@@ -29,7 +29,8 @@ addon regardless of the individual toggles below.
 | Event | Condition | Effect | Sound |
 | --- | --- | --- | --- |
 | `PLAYER_LOGIN` | Always | Initializes/migrates `CritLogForeverDB` and prints records. | None. |
-| `PLAYER_ENTERING_WORLD` | Initial login | Starts a new damage-meter epoch, re-reads group death states. | None. |
+| `PLAYER_ENTERING_WORLD` | Always (every login, reload and loading screen) | Re-reads group death states (death baseline). On initial login it also starts a new damage-meter epoch. | None. |
+| `GROUP_ROSTER_UPDATE` | Always | Re-reads group death states (death baseline). | None. |
 | `READY_CHECK` | `ReadySoundFlag = true` | No state change. | `Ready.mp3` |
 
 ## Fight highscores
@@ -54,6 +55,16 @@ becomes the new #1 prints `CritLog Forever: new highscore! ...` and plays
 on initial login and on `DAMAGE_METER_RESET`, so a `/reload` doesn't
 duplicate entries.
 
+Deleting one highscore entry keeps that fight out of that category: the
+session is added to `dismissedSessions[<kind>]` and later scans skip it.
+Resetting a category (`/clf reset damage/bossdps/heal`, or `/clf reset`
+for all) adds every session seen so far in the epoch (`seenSessions`) to
+that category's dismissed set, so only fights after the reset are
+recorded. Both sets are cleared when the epoch changes (initial login or
+`DAMAGE_METER_RESET`); a `/reload` keeps the epoch and both sets. A scan
+announces at most one new highscore line per category, in record order
+(damage, bossDps, heal), and plays one sound for all of them.
+
 ## Critical hits
 
 Source: `UNIT_COMBAT` for the unit `target` (`Core/UnitCombat.lua`). The
@@ -70,9 +81,10 @@ target are not seen.
 
 ## Fight summary
 
-`ENCOUNTER_END` with `/clf summary` (on by default): once out of combat,
-prints `CritLog Forever: <boss> - damage X (Y DPS), healing Z, N crits on
-your target` for the newest boss session.
+Only on a boss kill: `ENCOUNTER_END` with success and `/clf summary` (on
+by default). Once out of combat, the damage-meter read prints
+`CritLog Forever: <boss> - damage X (Y DPS), healing Z, N crits on your target`
+for the newest boss session.
 
 ## Not available in WoW Forever
 
@@ -167,12 +179,20 @@ unreachable for a small custom range.
 
 - `records.damage`/`records.bossDps`/`records.heal`: up to
   `Constants.maxTrackedEntries` (10) fight entries each, sorted
-  highest-first, with amount, top spell (damage/heal) and fight name. The
+  highest-first, with amount, top spell (all three categories) and fight
+  name. The
   top `Constants.maxDisplayEntries` (5) are shown in the options panel's
   Highscore List popup, individually deletable there or cleared per
   category with `/clf reset damage/bossdps/heal`; `/clf reset` clears
   everything. Every delete and reset asks for confirmation.
 - `dmEpoch`: damage-meter epoch used in the session keys
+- `seenSessions`: session keys a scan looked at in the current epoch
+- `dismissedSessions.<kind>`: session keys that must not be recorded for
+  that category (deleted entries and reset categories); both session sets
+  are cleared when the epoch changes
+- `playerGroups.dps`/`tank`/`heal`: the name rosters for the death sounds
+- `DpsDetectionMode`/`TankDetectionMode`/`HealDetectionMode`: `none`,
+  `experimental` (Role), `roster` or `both` (default)
 - `SchemaVersion`: index into the ordered `MIGRATIONS` list in
   `Persistence/Database.lua`; each migration runs once per character
 - `Version`, `PostChannel` (default `FOR_ME`) and `PostWhisperTarget`

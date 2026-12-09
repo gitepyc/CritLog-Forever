@@ -27,7 +27,7 @@ next to the original CritLog without conflicts.
 
 ## Status
 
-Early development (`0.1.0-dev`). The data sources were verified with a
+Early development (`0.1.0-dev.1`). The data sources were verified with a
 probe addon on WoW Forever 1.60.1; the full in-game test of this version is
 still open. See [docs/ROADMAP.md](docs/ROADMAP.md) for what comes next,
 including real per-hit records from Blizzard's character statistics as soon
@@ -66,10 +66,12 @@ target.
 
 ### Not available on WoW Forever
 
-These CritLog features need the combat log and are greyed out in the
-options (their `/clf` commands print a notice): aura/ritual sounds,
-white-hit and "xtreme" crit sounds, the level filter, and the boss
-killing-blow message.
+These CritLog features need the combat log. In the options, the rows for
+the white-hit crit sound, the "xtreme" damage sound and the aura/spell
+sounds (master switch and the "Aura Sounds..." button, which includes the
+ritual sounds) are grayed out. The level filter and the boss killing-blow
+message have no options row. The commands `/clf level`, `whitehit`,
+`xtreme`, `aura` and `bosskill` only print a notice.
 
 ## Commands
 
@@ -139,7 +141,7 @@ game client.
 GitHub is the primary forge; the same workflows also run on Forgejo as a
 fallback.
 
-- `.github/workflows/lint.yml`: luacheck and busted on every push and pull
+- `.github/workflows/lint.yml`: luacheck and busted on pushes to `main`, pull
   request.
 - `.github/workflows/release.yml`: on a tag push, packages the addon with
   the BigWigsMods packager, renders release notes with git-cliff and creates

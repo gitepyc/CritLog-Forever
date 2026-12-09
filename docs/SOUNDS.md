@@ -2,8 +2,12 @@
 
 ## Overview
 
-The catalog contains **30 files**, all in active use, totaling approximately
-**1.6 MB**. See [ROADMAP.md](ROADMAP.md) for what's still outstanding.
+The catalog contains **30 files**, totaling approximately **1.6 MB**. The
+aura-related sounds (Bloodlust, Innervate, Mana Tide, Power Infusion,
+Blessing of Protection, Divine Intervention, Soulstone, Drums of Battle,
+Pain Suppression, Hymn of Hope, Evocation, Mage Table, Healthstone) and the
+extreme-hit sound need the combat log and are not available on WoW Forever.
+See [ROADMAP.md](ROADMAP.md) for what's still outstanding.
 
 Sounds are normalized with `scripts/normalize-sounds.sh`: two-pass EBU R128
 loudnorm to -16 LUFS integrated / -1.5 dBTP true peak, resampled to 44.1kHz,
@@ -40,11 +44,11 @@ nominal ~160 kbps. Duration and bitrate values below come from `ffprobe`.
 | Roll (95 band) | `roll95.mp3` | `/roll` result at or above 92% of the max, below the max (on 1-100: 92-99) |
 | Roll (100) | `roll100.mp3` | `/roll` result equals the max (any roll starting at 1) |
 | Drums of Battle | `dkRapL.mp3` | Player receives Drums of Battle (not available in WoW Forever) |
-| Pain Suppression | `Painsup.mp3` | Player receives Pain Suppression (SoD Priest rune) (not available in WoW Forever) |
+| Pain Suppression | `Painsup.mp3` | Player receives Pain Suppression (not available in WoW Forever) |
 | Hymn of Hope | `HymnOfHope.mp3` | Player receives Hymn of Hope (not available in WoW Forever) |
 | Evocation | `evo.mp3` | Player receives Evocation (not available in WoW Forever) |
-| Mage Table | `Table.mp3` | Party/raid member casts Ritual of Refreshment (max once per 100s) |
-| Warlock Healthstone ritual | `healthstone.mp3` | Party/raid member casts Ritual of Souls (max once per 60s) |
+| Mage Table | `Table.mp3` | Party/raid member casts Ritual of Refreshment (max once per 100s) (not available in WoW Forever) |
+| Warlock Healthstone ritual | `healthstone.mp3` | Party/raid member casts Ritual of Souls (max once per 60s) (not available in WoW Forever) |
 
 Each trigger plays one fixed file. See [BEHAVIOR.md](BEHAVIOR.md) for the
 complete trigger conditions.
@@ -82,4 +86,4 @@ complete trigger conditions.
 | `Toni.mp3` | 2 s | 131 kbps | 37,334 B | player death |
 | `wilhelm.ogg` | 1 s | 72 kbps | 10,861 B | Damage Dealer death |
 | `wipe.mp3` | 10 s | 128 kbps | 163,883 B | wipe chat phrase |
-| `Xtreme.mp3` | 3 s | 130 kbps | 43,092 B | extreme hit (off by default) |
+| `Xtreme.mp3` | 3 s | 130 kbps | 43,092 B | extreme hit (not available in WoW Forever) |
