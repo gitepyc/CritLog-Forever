@@ -184,17 +184,19 @@ local function rowHint(entry)
     return entry.hint
 end
 
-local function greyOut(fontString)
+local function grayOut(fontString)
     fontString:SetTextColor(0.5, 0.5, 0.5)
 end
 
 -- Disables a panel button that opens a combat-log-only sub-panel and
--- explains why on hover. Disabled buttons still fire OnEnter/OnLeave.
+-- explains why on hover. Disabled buttons do not fire OnEnter/OnLeave by
+-- default, so motion scripts are explicitly enabled while disabled.
 function CritLog.UI.markButtonUnavailable(button)
     if not CritLog.combatLogRestricted then
         return
     end
     button:Disable()
+    button:SetMotionScriptsWhileDisabled(true)
     CritLog.UI.attachTooltip(button, CritLog.UI.UNAVAILABLE_TEXT)
 end
 
@@ -257,7 +259,7 @@ local function createDropdownRow(parent, entry, previous, previousXOffset)
 
     if isUnavailable(entry) then
         UIDropDownMenu_DisableDropDown(dropdown)
-        greyOut(label)
+        grayOut(label)
     end
 
     CritLog.UI.attachTooltip(dropdown, rowHint(entry))
@@ -272,10 +274,9 @@ local function createDropdownRow(parent, entry, previous, previousXOffset)
     return dropdown
 end
 
--- `entry.slider` is `{ min, max, step }` (OptionsSliderTemplate). Whether
--- the setting this slider controls is active at all is a separate
--- checkbox row, not encoded in the slider's own range - see e.g.
--- LevelFilterFlag/LevelDiffThreshold in UI/MainPanel.lua.
+-- `entry.slider` is `{ min, max, step }` (OptionsSliderTemplate). No
+-- option in UI/MainPanel.lua currently uses a slider row; the builder is
+-- kept for future numeric settings.
 --
 -- -40 (not the usual -10 checkbox/dropdown gap) leaves room for
 -- OptionsSliderTemplate's own "Text" label, which renders *above* the
@@ -314,8 +315,8 @@ local function createSliderRow(parent, entry, previous, previousXOffset)
 
     if isUnavailable(entry) then
         slider:Disable()
-        greyOut(_G[slider:GetName().."Text"])
-        greyOut(valueText)
+        grayOut(_G[slider:GetName().."Text"])
+        grayOut(valueText)
     end
 
     CritLog.UI.attachTooltip(slider, rowHint(entry))
@@ -350,7 +351,7 @@ end
 -- share one master toggle elsewhere instead of each having their own
 -- independent flag. `needsCombatLog = true` marks a row whose feature
 -- relies on the combat log: on clients that block it for addons the
--- control is disabled, its label greyed out and the tooltip says why.
+-- control is disabled, its label grayed out and the tooltip says why.
 function CritLog.UI.buildToggleRows(parent, checkboxes, startAnchor)
     local previous = startAnchor
     -- 0 for the first row: startAnchor (a section heading) has no x-indent
@@ -449,7 +450,10 @@ function CritLog.UI.buildToggleRows(parent, checkboxes, startAnchor)
 
             if isUnavailable(entry) then
                 check:Disable()
-                greyOut(label)
+                -- Disabled buttons skip OnEnter/OnLeave unless told
+                -- otherwise; the tooltip explains why it is unavailable.
+                check:SetMotionScriptsWhileDisabled(true)
+                grayOut(label)
             end
 
             CritLog.UI.attachTooltip(check, rowHint(entry))

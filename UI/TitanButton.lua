@@ -9,14 +9,14 @@ local _, CritLog = ...
 -- menu) is modeled directly on TitanCritLine, a separate, already-working
 -- "track your crits" Titan plugin.
 
--- "CL: <dmg>/<white>/<heal>" next to the button's icon, matching
+-- "CLF: <damage>/<bossDps>/<heal>" next to the button's icon, matching
 -- TitanCritLine's own button text format. Full detail moved to the hover
 -- tooltip below. A category with no record yet shows "-" instead of a
 -- number, so the button has a stable shape from the very first login.
 -- Titan re-calls this function by name (see registry.buttonTextFunction
 -- below) every time it wants to refresh the button, so it always
 -- reflects the live CritLogForeverDB.records state - nothing is cached here.
--- Numbers rendered white (|cffffffff...|r), "/" and "CL: " left in the
+-- Numbers rendered white (|cffffffff...|r), "/" and "CLF: " left in the
 -- default inherited font color, matching TitanCritLine's own look
 -- (verified against their actual code: BODY_TEXT_COLOR is literally
 -- "|cffffffff", and only the %s values get wrapped in it).

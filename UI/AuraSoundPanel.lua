@@ -20,11 +20,10 @@ local AURA_CHECKBOXES_LEFT = {
       hint = "Received Divine Intervention." },
     { field = "ManaTideSoundFlag", label = "Mana Tide Totem", sound = "manaTide",
       hint = "A party/raid member summons Mana Tide Totem." },
-    -- Labeled "Applied", not "Resurrection": this fires when the Soulstone
-    -- buff itself lands on you (SPELL_AURA_APPLIED), well before it's
-    -- actually used to self-resurrect - the buff is literally named
-    -- "Soulstone Resurrection" in-game (see Core/Constants.lua's spell
-    -- name fallback), which was misleading here as a trigger description.
+    -- Labeled "Applied", not "Resurrection": the sound is meant to play
+    -- when the Soulstone buff lands on you, well before it is used to
+    -- self-resurrect. Aura sounds are not available on WoW Forever because
+    -- they need the combat log.
     { field = "SoulstoneSoundFlag", label = "Soulstone Applied", sound = "soulstone",
       hint = "Received the Soulstone buff (not the resurrection itself)." },
 }

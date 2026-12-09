@@ -96,14 +96,19 @@ end
 -- variant, since WoW's server silently drops |c color escapes on
 -- Party/Raid/Guild/Whisper.
 local function postHighscores(channel, whisperTarget)
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if channel == "WHISPER" and (not whisperTarget or whisperTarget == "") then
+        print("CritLog: enter a whisper target first.")
+        return
+    end
     for _, kind in ipairs(RECORD_ORDER) do
         if CritLogForeverDB.records[kind][1] then
             if channel == "FOR_ME" then
                 print(CritLog.Records.formatRecordTextColored(kind, 1))
             elseif channel == "WHISPER" then
-                SendChatMessage(CritLog.Records.formatRecordText(kind, 1), "WHISPER", nil, whisperTarget)
+                send(CritLog.Records.formatRecordText(kind, 1), "WHISPER", nil, whisperTarget)
             else
-                SendChatMessage(CritLog.Records.formatRecordText(kind, 1), channel)
+                send(CritLog.Records.formatRecordText(kind, 1), channel)
             end
         end
     end

@@ -10,10 +10,8 @@ stds.wow = {
         -- WoW client API used by the addon modules
         "CreateFrame",
         "PlaySoundFile",
-        "GetTime", -- cooldown gate for the Mage Table/Healthstone ritual sounds
         "UnitGUID",
         "UnitName",
-        "UnitIsUnit",
         "UnitGroupRolesAssigned", -- role-based death-sound matching
         "UnitIsDeadOrGhost", -- Core/Deaths.lua
         "UnitIsFeignDeath",
@@ -38,7 +36,6 @@ stds.wow = {
         "IsInGuild",
         "GetNumGuildMembers",
         "GetGuildRosterInfo",
-        "GetAddOnMetadata",
         "C_AddOns",
         -- UI/Shared.lua: parent frame for the standalone options panels
         "UIParent",
@@ -61,7 +58,7 @@ stds.wow = {
         -- Events.lua/UI/TitanButton.lua: gate + build the optional
         -- TitanPanel status-bar button
         "IsAddOnLoaded",
-        -- UI/Shared.lua: greys out combat-log-only dropdown rows
+        -- UI/Shared.lua: grays out combat-log-only dropdown rows
         "UIDropDownMenu_DisableDropDown",
         -- Midnight API: values the client keeps secret from addons
         "issecretvalue",
@@ -70,6 +67,7 @@ stds.wow = {
         "Titan_Menu",
         -- UI/MainPanel.lua: Highscore List popup's Post button
         "SendChatMessage",
+        "C_ChatInfo",
     },
     globals = {
         -- Blizzard slash-command convention: SlashCmdList is a client-owned
