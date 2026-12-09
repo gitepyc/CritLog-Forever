@@ -55,7 +55,10 @@ jobs:
           if [ -n "$PREV_TAG" ]; then
             RANGE="$PREV_TAG..$TAG"
           else
-            RANGE="$(git rev-list --max-parents=0 "$TAG" | tail -n 1)..$TAG"
+            # First release: start after the last commit of the original
+            # CritLog (keep in sync with scripts/update-changelog.sh).
+            HISTORY_BASE=a24f201ff2e1311e02159d7d90b2d6781654850f
+            RANGE="$HISTORY_BASE..$TAG"
           fi
           git-cliff --config cliff.toml "$RANGE" --strip header -o release-notes.md
           MAX_CHARS=4000

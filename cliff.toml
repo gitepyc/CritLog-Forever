@@ -4,7 +4,9 @@
 # both explicitly skipped below) to start with `type: ` matching one of the
 # groups in [git] commit_parsers. See scripts/update-changelog.sh (local,
 # pre-tag) and .github/workflows/release.yml (CI, post-tag) for the two
-# places this runs.
+# places this runs. Both pass the range `<HISTORY_BASE>..HEAD`, where
+# HISTORY_BASE is the last commit of the original CritLog this addon was
+# forked from, so its history never shows up here.
 
 [changelog]
 header = """# Changelog
@@ -30,7 +32,7 @@ body = """
 {% else %}\
     ## Unreleased
 {% endif %}
-{% for group, commits in commits | group_by(attribute="group") %}{% for commit in commits %}- **{{ group }}:** {% if group == "feature" %}{{ commit.message | trim_start_matches(pat="feat: ") | trim_start_matches(pat="feature: ") }}{% else %}{{ commit.message | trim_start_matches(pat=group ~ ": ") }}{% endif %}
+{% for group, commits in commits | group_by(attribute="group") %}{% for commit in commits %}- **{{ group }}:** {% if group == "feature" %}{{ commit.message | trim_start_matches(pat="feat: ") | trim_start_matches(pat="feature: ") }}{% else %}{{ commit.message | trim_start_matches(pat=group ~ ": ") | trim_start_matches(pat="ci: ") }}{% endif %}
 
 {% endfor %}{% endfor %}\
 """
@@ -43,7 +45,7 @@ filter_unconventional = false
 split_commits = false
 protect_breaking_commits = false
 filter_commits = false
-tag_pattern = "[0-9]*"
+tag_pattern = "^[0-9]+\\.[0-9]+"
 # Prerelease tags (X.Y.Z-dev.N) get folded into the next real release's
 # section instead of a heading of their own - see CONTRIBUTING.md's
 # "Releasing" section.
@@ -63,8 +65,7 @@ commit_parsers = [
   { message = "^Merge pull request", skip = true },
   { message = "^Merge branch", skip = true },
   { message = "^Revert", group = "revert" },
-  # `feat:` accepted alongside `feature:` for TitanCritLine-imported history
-  # only - write new commits as `feature:` (agreed unified vocabulary).
+  # `feat:` is accepted as an alias for `feature:`.
   { message = "^feat(ure)?:", group = "feature" },
   { message = "^fix:", group = "fix" },
   { message = "^tweak:", group = "tweak" },

@@ -19,11 +19,15 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Last commit of the original CritLog this addon was forked from. Keep in
+# sync with HISTORY_BASE in .github/workflows/release.yml.
+HISTORY_BASE=a24f201ff2e1311e02159d7d90b2d6781654850f
+
 docker run --rm \
     -v "$PWD":/repo \
     -w /repo \
     orhunp/git-cliff:latest \
-    --config cliff.toml -o CHANGELOG.md
+    --config cliff.toml -o CHANGELOG.md "$HISTORY_BASE..HEAD"
 
 # Sanity check: a dev tag (X.Y.Z-dev.N) should never get its own heading -
 # cliff.toml's [git] ignore_tags is what folds it into the next real
