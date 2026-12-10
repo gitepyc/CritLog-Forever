@@ -33,7 +33,7 @@ describe("Records.upsertFightRecord", function()
     local Records = loadAddon().Records
 
     local function entry(session, amount)
-        return { session = session, amount = amount, name = "Shadow Bolt", target = "Fight "..session }
+        return { session = session, amount = amount, target = "Fight "..session }
     end
 
     it("reports the first fight as a new #1", function()
@@ -97,5 +97,40 @@ describe("Records.amountColor", function()
         assert.are.equal(Records.amountColor(1500), Records.amountColor(150, 0.1))
         assert.is_true(Records.isExtremeAmount(900, 0.1))
         assert.is_false(Records.isExtremeAmount(899, 0.1))
+    end)
+end)
+
+describe("Records formatting", function()
+    local ns = loadAddon()
+    local Records = ns.Records
+
+    before_each(function()
+        -- An old saved entry may still carry a spell name; it is ignored.
+        _G.CritLogForeverDB = { records = {
+            damage = { { amount = 1234, name = "Shadow Bolt", target = "Baron", session = "1:1:Baron" } },
+            bossDps = {},
+            heal = {},
+        } }
+    end)
+
+    it("shows amount and fight without a spell", function()
+        assert.are.equal("Fight damage: 1234 (Baron)", Records.formatRecordText("damage", 1))
+    end)
+
+    it("shows a placeholder for an empty slot", function()
+        assert.are.equal("Boss DPS: no record yet", Records.formatRecordText("bossDps", 1))
+    end)
+
+    it("colored text carries no spell and keeps the amount and fight", function()
+        local text = Records.formatRecordTextColored("damage", 1)
+        assert.is_nil(text:find("Shadow Bolt", 1, true))
+        assert.is_truthy(text:find("1234", 1, true))
+        assert.is_truthy(text:find("Baron", 1, true))
+    end)
+
+    it("does not store a spell name on new entries", function()
+        local list = {}
+        Records.upsertFightRecord(list, { amount = 5, target = "x", session = "a" }, 10)
+        assert.is_nil(list[1].name)
     end)
 end)

@@ -44,14 +44,18 @@ starts first.
 
 | Record | Source | Notes |
 | --- | --- | --- |
-| `damage` - Fight damage | `DamageDone`, `totalAmount` | With the top spell of the fight. |
+| `damage` - Fight damage | `DamageDone`, `totalAmount` | |
 | `bossDps` - Boss DPS | `DamageDone`, `amountPerSecond` | Boss sessions only (name prefixed `(!)`). |
-| `heal` - Fight healing | `HealingDone`, `totalAmount` | With the top spell of the fight. |
+| `heal` - Fight healing | `HealingDone`, `totalAmount` | |
 
 Each session is stored once (key: epoch, session id, session name); a
 later read of the same session only raises its amount. A session that
 becomes the new #1 prints `CritLog Forever: new highscore! ...` and plays
-`at_bam_babam.mp3` once per scan (`/clf sound`). The epoch only changes
+`Xtreme.mp3` once per scan (`/clf hssound`, `HighscoreSoundFlag`, on by
+default; also needs the master sound switch). A new highscore is only
+known after combat, so it does not use the crit sound. The damage meter
+only reports per-spell fight totals, so no spell is stored or shown; an
+entry is amount, fight name and session key. The epoch only changes
 on initial login and on `DAMAGE_METER_RESET`, so a `/reload` doesn't
 duplicate entries.
 
@@ -94,7 +98,7 @@ notice:
 
 - level filter for crits
 - white-hit (melee/ranged) records
-- extreme-hit sound (`Xtreme.mp3`)
+- extreme-hit sound (its file `Xtreme.mp3` is now the highscore sound)
 - aura and ability sounds (Bloodlust, Innervate, Mana Tide, ...)
 - boss killing-blow output
 
@@ -179,8 +183,8 @@ unreachable for a small custom range.
 
 - `records.damage`/`records.bossDps`/`records.heal`: up to
   `Constants.maxTrackedEntries` (10) fight entries each, sorted
-  highest-first, with amount, top spell (all three categories) and fight
-  name. The
+  highest-first, with amount and fight name (old entries may still carry
+  a `name` field, which is ignored). The
   top `Constants.maxDisplayEntries` (5) are shown in the options panel's
   Highscore List popup, individually deletable there or cleared per
   category with `/clf reset damage/bossdps/heal`; `/clf reset` clears
@@ -196,4 +200,46 @@ unreachable for a small custom range.
 - `SchemaVersion`: index into the ordered `MIGRATIONS` list in
   `Persistence/Database.lua`; each migration runs once per character
 - `Version`, `PostChannel` (default `FOR_ME`) and `PostWhisperTarget`
-- all command toggles
+- all command toggles, including `HighscoreSoundFlag` (`/clf hssound`,
+  default on) and `DebugFlag` (`/clf debug`, default off)
+
+`CritLogForeverLog` is account-wide: `{ seq = <number>, lines = { ... } }`,
+the debug log described below.
+
+## Debug log
+
+`/clf debug` toggles `DebugFlag` and `/clf debug clear` empties the log
+(the sequence counter is kept). While on, `CritLog.Debug.Log(tag, fmt, ...)`
+(`Core/Debug.lua`) appends one line per event to
+`CritLogForeverLog.lines`, at most 3000 lines (oldest dropped). While off
+it does nothing. The log is silent in game: it never prints to chat, and
+no existing chat output changes when it is on. The only chat output is the
+one-line confirmation of `/clf debug` and `/clf debug clear`. An external
+log shipper reads the SavedVariables file, so the line format is fixed:
+
+```text
+<seq> <epoch> [<HH:MM:SS>][<context>] <TAG> <message>
+```
+
+Produced by `string.format("%06d %d [%s][%s] %s %s", seq, time(),
+date("%H:%M:%S"), context, TAG, message)`:
+
+- `seq`: counts up across sessions, zero-padded to six digits.
+- `context`: the instance type (`world` outside instances, otherwise
+  `party`, `raid`, `pvp`, `arena`, `scenario`, `?` if unknown), plus
+  `,combat` while in combat lockdown.
+- `TAG`: uppercase letters and underscores.
+- `message`: a single line. Values are rendered as `<secret>` for secret
+  values, `%q` for strings and `tostring` for numbers, booleans and nil.
+
+| Tag | Content |
+| --- | --- |
+| `ENV` | Entering the world (initial login, reload, version, epoch), `DAMAGE_METER_RESET`, new epoch. |
+| `DM` | Each damage meter scan: session count, per session id, name, boss flag and per kind the value, `SECRET`, `nil` or `dismissed`; retries, give-up and reads dropped by a new pull. |
+| `REC` | Highscore entry inserted or raised (kind, amount, fight, rank, new top), entry deleted, category reset. |
+| `UC` | Each crit `UNIT_COMBAT` on the target (counted or ignored, crit sound and splash settings). |
+| `DEATH` | Group member deaths (role and roster match per category, mode, sounds chosen or none), ignored feign death or missing baseline, own death. |
+| `BOSS` | `ENCOUNTER_START`/`ENCOUNTER_END` (id, name, success, crit count), fight summary. |
+| `SOUND` | Every sound played (or suppressed by the master switch) with file and reason. |
+| `CHAT` | Chat trigger matched (trigger name only, never the message text). |
+| `ERR` | A failed format in the log itself or a splash text fallback. |

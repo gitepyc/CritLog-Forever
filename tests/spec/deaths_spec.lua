@@ -6,7 +6,7 @@ describe("Deaths", function()
 
     local function loadAddon()
         ns = {}
-        ns.Debug = function() end
+        ns.Debug = { Log = function() end }
         ns.PlaySound = function(_, sound)
             played[#played + 1] = sound
         end

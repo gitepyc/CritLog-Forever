@@ -29,6 +29,7 @@ frame:RegisterEvent("UNIT_HEALTH")
 frame:RegisterEvent("UNIT_FLAGS")
 frame:RegisterEvent("GROUP_ROSTER_UPDATE")
 frame:RegisterEvent("PLAYER_DEAD")
+frame:RegisterEvent("ENCOUNTER_START")
 frame:RegisterEvent("ENCOUNTER_END")
 -- Newer client event: registering an unknown event raises an error, so a
 -- client without it just skips it.
@@ -60,14 +61,17 @@ function CritLog:PLAYER_LOGIN()
     end
 end
 
-function CritLog:PLAYER_ENTERING_WORLD(isInitialLogin)
+function CritLog:PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
     if isInitialLogin then
         self.DamageMeter.NewEpoch()
     end
     self.Deaths.Baseline()
+    self.Debug.Log("ENV", "entering world isInitialLogin=%s isReloadingUi=%s version=%s epoch=%d",
+        isInitialLogin, isReloadingUi, self.version, CritLogForeverDB.dmEpoch or 0)
 end
 
 function CritLog:DAMAGE_METER_RESET()
+    self.Debug.Log("ENV", "damage meter reset")
     self.DamageMeter.NewEpoch()
 end
 
@@ -96,13 +100,19 @@ function CritLog:PLAYER_DEAD()
     self.Deaths.OnPlayerDead()
 end
 
-function CritLog:ENCOUNTER_END(_, encounterName, _, _, success)
+function CritLog:ENCOUNTER_START(encounterID, encounterName)
+    self.Debug.Log("BOSS", "encounter start id=%s name=%s", encounterID, encounterName)
+end
+
+function CritLog:ENCOUNTER_END(encounterID, encounterName, _, _, success)
+    self.Debug.Log("BOSS", "encounter end id=%s name=%s success=%s crits=%d",
+        encounterID, encounterName, success, self.UnitCombat.fightCrits)
     self.Deaths.OnEncounterEnd(success)
     self.DamageMeter.OnEncounterEnd(encounterName, success, self.UnitCombat.fightCrits)
 end
 
 function CritLog:READY_CHECK()
     if CritLogForeverDB.ReadySoundFlag then
-        self:PlaySound(self.Constants.sounds.readyCheck)
+        self:PlaySound(self.Constants.sounds.readyCheck, "ready check")
     end
 end

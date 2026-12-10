@@ -1,5 +1,6 @@
 -- Damage meter highscore scan (Core/DamageMeter.lua) with a stubbed client:
 -- C_DamageMeter, Enum, issecretvalue and friends are replaced per test.
+-- The highscore sound is stubbed as PlayHighscoreSound.
 local SECRET = setmetatable({}, { __tostring = function() return "secret" end })
 
 local ns, printed, sounds, timers, sessions, amounts, inCombat
@@ -10,9 +11,9 @@ end
 
 local function loadAddon()
     ns = {
-        Debug = function() end,
+        Debug = { Log = function() end },
         RefreshTitanPanelButton = function() end,
-        PlayCritSound = function() sounds = sounds + 1 end,
+        PlayHighscoreSound = function() sounds = sounds + 1 end,
         version = "test",
     }
     for _, path in ipairs({ "Core/Constants.lua", "Core/Records.lua", "Core/DamageMeter.lua",
@@ -33,8 +34,6 @@ local function resetState()
     setGlobal("print", function(text) table.insert(printed, text) end)
     setGlobal("issecretvalue", function(value) return value == SECRET end)
     setGlobal("InCombatLockdown", function() return inCombat end)
-    setGlobal("UnitGUID", function() return "player-guid" end)
-    setGlobal("C_Spell", { GetSpellName = function() return "Shadow Bolt" end })
     setGlobal("C_Timer", { After = function(_, fn) table.insert(timers, fn) end })
     setGlobal("Enum", { DamageMeterType = { DamageDone = 1, HealingDone = 2 } })
     setGlobal("C_DamageMeter", {
@@ -53,9 +52,6 @@ local function resetState()
                     { isLocalPlayer = true, totalAmount = value, amountPerSecond = perSecond },
                 },
             }
-        end,
-        GetCombatSessionSourceFromID = function()
-            return { combatSpells = { { spellID = 686 } } }
         end,
     })
     loadAddon()
@@ -215,9 +211,52 @@ describe("Database session sets", function()
     it("does not crash when the damage meter module is missing", function()
         ns.DamageMeter = nil
         addSession(1, "Springvale", { damage = 1000 })
-        CritLogForeverDB.records.damage = { { session = "1:1:Springvale", amount = 1, name = "x", target = "y" } }
+        CritLogForeverDB.records.damage = { { session = "1:1:Springvale", amount = 1, target = "y" } }
         ns:RemoveRecordEntry("damage", 1)
         ns:ResetRecord("heal")
         assert.are.same({}, ids("damage"))
+    end)
+end)
+
+describe("Highscore sound", function()
+    before_each(resetState)
+
+    it("plays the highscore sound, not the crit sound", function()
+        local crit = 0
+        ns.PlayCritSound = function() crit = crit + 1 end
+        addSession(1, "Springvale", { damage = 1000 })
+        readAll()
+        assert.are.equal(1, sounds)
+        assert.are.equal(0, crit)
+    end)
+end)
+
+describe("Sounds", function()
+    local played
+
+    before_each(function()
+        played = {}
+        setGlobal("CritLogForeverDB", { MasterSoundFlag = true, HighscoreSoundFlag = true, SoundFlag = true })
+        setGlobal("PlaySoundFile", function(path) table.insert(played, path) end)
+        ns = { Debug = { Log = function() end } }
+        assert(loadfile("Core/Constants.lua"))("CritLogForever", ns)
+        assert(loadfile("Sounds.lua"))("CritLogForever", ns)
+    end)
+
+    it("plays Xtreme.mp3 as the highscore sound", function()
+        ns:PlayHighscoreSound()
+        assert.are.same({ ns.soundPath.."Xtreme.mp3" }, played)
+    end)
+
+    it("stays silent when HighscoreSoundFlag is off", function()
+        CritLogForeverDB.HighscoreSoundFlag = false
+        ns:PlayHighscoreSound()
+        assert.are.same({}, played)
+    end)
+
+    it("stays silent when the master switch is off", function()
+        CritLogForeverDB.MasterSoundFlag = false
+        ns:PlayHighscoreSound()
+        assert.are.same({}, played)
     end)
 end)

@@ -37,25 +37,8 @@ local function available()
         and Enum ~= nil and Enum.DamageMeterType ~= nil
 end
 
-local function topSpellName(sessionID, meterType)
-    if not C_DamageMeter.GetCombatSessionSourceFromID then
-        return nil
-    end
-    local source = C_DamageMeter.GetCombatSessionSourceFromID(sessionID, meterType, UnitGUID("player"))
-    local spell = source and source.combatSpells and source.combatSpells[1]
-    if not spell or isSecret(spell.spellID) or type(spell.spellID) ~= "number" then
-        return nil
-    end
-    local name = C_Spell.GetSpellName(spell.spellID)
-    if isSecret(name) then
-        return nil
-    end
-    return name
-end
-
--- The local player's value for one session and record kind, plus the name
--- of their top spell. Returns nil when there is nothing to record, SECRET
--- when the value can't be read yet.
+-- The local player's value for one session and record kind. Returns nil
+-- when there is nothing to record, SECRET when the value can't be read yet.
 local function readMine(sessionID, kindDef)
     local meterType = Enum.DamageMeterType[kindDef.meterType]
     if meterType == nil then
@@ -78,7 +61,7 @@ local function readMine(sessionID, kindDef)
             if type(amount) ~= "number" or amount < 1 then
                 return nil
             end
-            return math.floor(amount), topSpellName(sessionID, meterType)
+            return math.floor(amount)
         end
     end
     return nil
@@ -88,17 +71,35 @@ end
 -- Second return: true if any session's ID or name was still secret.
 local function recentSessions()
     local list = C_DamageMeter.GetAvailableCombatSessions() or {}
-    local sessions, hadSecret = {}, false
+    local sessions, hadSecret, secretCount = {}, false, 0
     for i = math.max(1, #list - MAX_SESSIONS + 1), #list do
         local info = list[i]
         if isSecret(info.sessionID) or isSecret(info.name) then
             hadSecret = true
+            secretCount = secretCount + 1
         elseif type(info.sessionID) == "number" then
             local name, isBoss = CritLog.Records.parseSessionName(info.name)
             table.insert(sessions, { id = info.sessionID, name = name or "?", isBoss = isBoss })
         end
     end
-    return sessions, hadSecret
+    return sessions, hadSecret, secretCount
+end
+
+-- Index and entry of a session's record in a category's list, or nil.
+local function findEntry(list, key)
+    for index, entry in ipairs(list) do
+        if entry.session == key then
+            return index, entry
+        end
+    end
+    return nil
+end
+
+local function describeRead(value)
+    if value == SECRET then
+        return "SECRET"
+    end
+    return tostring(value)
 end
 
 -- Session IDs restart with the client's damage meter (login, meter reset),
@@ -142,33 +143,49 @@ end
 -- One pass over the recent sessions. Returns true if anything was still
 -- secret (the caller retries).
 local function scanSessions()
-    local sessions, hadSecret = recentSessions()
+    local sessions, hadSecret, secretCount = recentSessions()
     local kinds = CritLog.Constants.recordKinds
     local newTops = {}
     local seen = seenSet()
 
+    CritLog.Debug.Log("DM", "scan sessions=%d secretSkipped=%d", #sessions, secretCount)
+
     for _, session in ipairs(sessions) do
         local key = sessionKey(session)
         seen[key] = true
+        local reads = {}
         for _, kind in ipairs(CritLog.Constants.recordOrder) do
             local kindDef = kinds[kind]
-            if not dismissedSet(kind)[key] and (session.isBoss or not kindDef.bossOnly) then
-                local amount, spellName = readMine(session.id, kindDef)
+            if dismissedSet(kind)[key] then
+                table.insert(reads, kind.."=dismissed")
+            elseif session.isBoss or not kindDef.bossOnly then
+                local amount = readMine(session.id, kindDef)
+                table.insert(reads, kind.."="..describeRead(amount))
                 if amount == SECRET then
                     hadSecret = true
                 elseif amount then
-                    local isNewTop = CritLog.Records.upsertFightRecord(CritLogForeverDB.records[kind], {
+                    local list = CritLogForeverDB.records[kind]
+                    local _, before = findEntry(list, key)
+                    local previousAmount = before and before.amount
+                    local isNewTop = CritLog.Records.upsertFightRecord(list, {
                         amount = amount,
-                        name = spellName or "-",
                         target = session.name,
                         session = key,
                     }, CritLog.Constants.maxTrackedEntries)
+                    local rank = findEntry(list, key)
+                    if previousAmount == nil or amount > previousAmount then
+                        CritLog.Debug.Log("REC", "%s kind=%s amount=%d fight=%s rank=%s isNewTop=%s",
+                            previousAmount == nil and "inserted" or "updated",
+                            kind, amount, session.name, rank, isNewTop)
+                    end
                     if isNewTop then
                         newTops[kind] = true
                     end
                 end
             end
         end
+        CritLog.Debug.Log("DM", "session id=%d name=%s isBoss=%s %s",
+            session.id, session.name, session.isBoss, table.concat(reads, " "))
     end
 
     local announced = false
@@ -179,7 +196,7 @@ local function scanSessions()
         end
     end
     if announced then
-        CritLog:PlayCritSound()
+        CritLog:PlayHighscoreSound()
     end
     CritLog:RefreshTitanPanelButton()
 
@@ -197,7 +214,7 @@ local function printSummary(summary)
         end
     end
     if not boss then
-        CritLog:Debug("summary: no boss session found for", summary.name)
+        CritLog.Debug.Log("BOSS", "summary skipped: no boss session found for %s", summary.name)
         return
     end
 
@@ -210,21 +227,27 @@ local function printSummary(summary)
         return tostring(amount)
     end
 
+    local damage, bossDps, heal = value("damage"), value("bossDps"), value("heal")
+    CritLog.Debug.Log("BOSS", "summary printed boss=%s damage=%s bossDps=%s heal=%s crits=%d",
+        boss.name, damage, bossDps, heal, summary.crits)
     print(string.format(
         "CritLog Forever: %s - damage %s (%s DPS), healing %s, %d crits on your target",
-        boss.name, value("damage"), value("bossDps"), value("heal"), summary.crits
+        boss.name, damage, bossDps, heal, summary.crits
     ))
 end
 
 local function readAfterCombat(token, attempt)
     if token ~= fightToken or InCombatLockdown() then
-        CritLog:Debug("damage meter read skipped: next pull started")
+        CritLog.Debug.Log("DM", "read dropped attempt=%d: new pull started", attempt)
         return
     end
 
     local hadSecret = scanSessions()
+    if hadSecret and attempt >= MAX_RETRIES then
+        CritLog.Debug.Log("DM", "gave up attempt=%d: values still secret", attempt)
+    end
     if hadSecret and attempt < MAX_RETRIES then
-        CritLog:Debug("damage meter still secret, retry", attempt)
+        CritLog.Debug.Log("DM", "still secret attempt=%d, retry in %d s", attempt, RETRY_DELAY)
         C_Timer.After(RETRY_DELAY, function()
             readAfterCombat(token, attempt + 1)
         end)
@@ -270,6 +293,7 @@ end
 -- Session IDs start over: new login or a damage meter reset.
 function CritLog.DamageMeter.NewEpoch()
     CritLogForeverDB.dmEpoch = (CritLogForeverDB.dmEpoch or 0) + 1
+    CritLog.Debug.Log("ENV", "new epoch epoch=%d", CritLogForeverDB.dmEpoch)
     CritLogForeverDB.seenSessions = {}
     CritLogForeverDB.dismissedSessions = {}
 end

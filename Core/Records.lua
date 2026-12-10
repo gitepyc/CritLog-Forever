@@ -4,9 +4,8 @@ local _, CritLog = ...
 -- reading/comparing already-known values. Same reasoning as Filters.lua.
 CritLog.Records = {}
 
--- One line of "<label> (<top spell>): <amount> (<fight>)" for the entry at
--- `index` (1 = highest) in a category's list, or without the spell part
--- for a category without one. Reads CritLogForeverDB
+-- One line of "<label>: <amount> (<fight>)" for the entry at `index`
+-- (1 = highest) in a category's list. Reads CritLogForeverDB
 -- directly, but makes no WoW API calls and writes nothing - used by both
 -- Commands.lua's chat printout and the options panel so both describe a
 -- record the same way.
@@ -22,9 +21,6 @@ function CritLog.Records.formatRecordText(kind, index)
         return fields.label..": no record yet"
     end
 
-    if fields.hasName then
-        return fields.label.." ("..entry.name.."): "..entry.amount.." ("..entry.target..")"
-    end
     return fields.label..": "..entry.amount.." ("..entry.target..")"
 end
 
@@ -34,7 +30,6 @@ end
 -- formatRecordText) so chat's plain /clf output and the Help panel stay
 -- unstyled.
 CritLog.Records.NORMAL_COLOR = "|cffcc9900"
-CritLog.Records.SPELL_COLOR = "|cff3399ff"
 CritLog.Records.TARGET_COLOR = "|cff339933"
 
 local function colored(color, text)
@@ -117,12 +112,10 @@ function CritLog.Records.upsertFightRecord(list, entry, maxEntries)
             return false
         end
         existing.amount = entry.amount
-        existing.name = entry.name
         existing.target = entry.target
     else
         table.insert(list, {
             amount = entry.amount,
-            name = entry.name,
             target = entry.target,
             session = entry.session,
         })
@@ -148,13 +141,6 @@ function CritLog.Records.formatRecordTextColored(kind, index)
     local amountText = colored(CritLog.Records.amountColor(entry.amount, CritLog.Records.scaleFor(kind)), tostring(entry.amount))
     local targetText = colored(CritLog.Records.TARGET_COLOR, entry.target)
 
-    if fields.hasName then
-        local spellText = colored(CritLog.Records.SPELL_COLOR, entry.name)
-        return colored(CritLog.Records.NORMAL_COLOR, fields.label.." (")..spellText
-            ..colored(CritLog.Records.NORMAL_COLOR, "): ")..amountText
-            ..colored(CritLog.Records.NORMAL_COLOR, " (")..targetText
-            ..colored(CritLog.Records.NORMAL_COLOR, ")")
-    end
     return colored(CritLog.Records.NORMAL_COLOR, fields.label..": ")..amountText
         ..colored(CritLog.Records.NORMAL_COLOR, " (")..targetText
         ..colored(CritLog.Records.NORMAL_COLOR, ")")

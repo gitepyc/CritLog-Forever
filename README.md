@@ -6,14 +6,14 @@ to a client that blocks the combat log for addons: everything here is built
 on the data sources WoW Forever still allows.
 
 CritLog Forever uses its own folder (`CritLogForever`), slash command
-(`/clf`) and SavedVariables (`CritLogForeverDB`), so it can be installed
+(`/clf`) and SavedVariables (`CritLogForeverDB`, `CritLogForeverLog`), so it can be installed
 next to the original CritLog without conflicts.
 
 ## Highlights
 
 - **Fight highscores** - top 10 per category for fight damage, boss DPS and
-  fight healing, each with your top spell and the fight name
-- **"BÄM" on a new record** - sound plus chat line when a fight beats your #1
+  fight healing, each with the fight name
+- **Highscore sound** - sound plus chat line when a fight beats your #1
 - **Crit splash** - big `CRIT` text with the hit amount for crits on your
   target, optional sound on every crit
 - **Boss fight summary** - damage, DPS, healing and crit count in chat
@@ -49,8 +49,8 @@ options.
 
 | Feature | Data source | Default |
 | --- | --- | --- |
-| Fight highscores: your total damage per fight, DPS per boss fight, your total healing per fight, each with your top spell | Built-in damage meter (`C_DamageMeter`), read after combat | on |
-| Highscore sound ("BÄM") and chat line on a new #1 | same | on |
+| Fight highscores: your total damage per fight, DPS per boss fight, your total healing per fight | Built-in damage meter (`C_DamageMeter`), read after combat | on |
+| Highscore sound (`Xtreme.mp3`, once per scan) and chat line on a new #1 | same | on |
 | Sound for every crit on your target | `UNIT_COMBAT` on `target` | off |
 | Crit splash: big "CRIT" text with the hit amount | `UNIT_COMBAT` on `target` | on |
 | Boss fight summary in chat: damage, DPS, healing, crits on your target | `ENCOUNTER_END` + damage meter | on |
@@ -67,11 +67,12 @@ target.
 ### Not available on WoW Forever
 
 These CritLog features need the combat log. In the options, the rows for
-the white-hit crit sound, the "xtreme" damage sound and the aura/spell
-sounds (master switch and the "Aura Sounds..." button, which includes the
+the white-hit crit sound and the aura/spell sounds (master switch and the "Aura Sounds..." button, which includes the
 ritual sounds) are grayed out. The level filter and the boss killing-blow
 message have no options row. The commands `/clf level`, `whitehit`,
-`xtreme`, `aura` and `bosskill` only print a notice.
+`xtreme`, `aura` and `bosskill` only print a notice. The extreme-hit
+feature of the original (a sound for hits over 9000) is unavailable; its
+sound file is now the highscore sound.
 
 ## Commands
 
@@ -84,14 +85,16 @@ message have no options row. The commands `/clf level`, `whitehit`,
 | `/clf splash` | Crit splash on/off. |
 | `/clf summary` | Boss fight summary on/off. |
 | `/clf mute` | Master sound switch. |
-| `/clf sound` | Highscore sound on/off. |
+| `/clf sound` | "BAM" crit sound on/off (plays with `/clf allcrits`). |
+| `/clf hssound` | New highscore sound on/off. |
 | `/clf allcrits` | Sound for every crit on your target on/off. |
 | `/clf ready` / `gamble` / `roll` | Ready check, lottery and roll sounds on/off. |
 | `/clf player` / `boss` | Player and boss death sounds on/off. |
 | `/clf dps` / `tank` / `healer` | That role's death sound between None and Both; the Death Sounds panel also offers Role-only and Roster-only. |
 | `/clf config` | Prints the current settings. |
 | `/clf help` | Lists every command. |
-| `/clf debug` | Diagnostic chat output. |
+| `/clf debug` | Debug log on/off (silent in game, see [docs/BEHAVIOR.md](docs/BEHAVIOR.md)). |
+| `/clf debug clear` | Empties the debug log. |
 
 Single highscore entries can be deleted, and the list posted to chat, under
 `/clf options` -> "Highscore List...".
@@ -102,6 +105,7 @@ Single highscore entries can be deleted, and the list posted to chat, under
 ├── CritLogForever.toc    # WoW metadata and SavedVariables declaration
 ├── CritLog.lua           # Addon namespace (private, not a global) and version
 ├── Core/
+│   ├── Debug.lua         # Debug log written to CritLogForeverLog
 │   ├── Constants.lua     # Sounds, record categories, chat triggers, help texts
 │   ├── Filters.lua       # Pure role/roll rules (no WoW API calls)
 │   ├── Records.lua       # Pure highscore rules and formatting (no WoW API calls)

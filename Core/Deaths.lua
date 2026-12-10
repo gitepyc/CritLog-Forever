@@ -11,6 +11,10 @@ CritLog.Deaths = {}
 -- a sound - otherwise joining a group with a dead member would play one.
 local deadByGUID = {}
 
+-- Members currently feigning death, so the debug log notes it once per
+-- feign instead of on every UNIT_HEALTH.
+local feigningByGUID = {}
+
 local function isSecret(value)
     return issecretvalue ~= nil and issecretvalue(value)
 end
@@ -19,7 +23,8 @@ local function isGroupUnit(unit)
     return type(unit) == "string" and (unit:match("^party%d+$") or unit:match("^raid%d+$")) ~= nil
 end
 
--- true/false, or nil when the state can't be read.
+-- true/false, or nil when the state can't be read. A Feign Death member is
+-- not dead; the second return value is "feign" in that case.
 local function isDead(unit)
     local dead = UnitIsDeadOrGhost(unit)
     if isSecret(dead) then
@@ -34,7 +39,7 @@ local function isDead(unit)
             return nil
         end
         if feign then
-            return false
+            return false, "feign"
         end
     end
     return true
@@ -70,8 +75,6 @@ local function playMemberDeathSounds(unit)
         role = nil
     end
 
-    CritLog:Debug("group death", name or "?", "role:", role or "n/a")
-
     local groups = CritLogForeverDB.playerGroups
     local matchesMode = CritLog.Filters.matchesDetectionMode
     local function inRoster(kind)
@@ -79,24 +82,39 @@ local function playMemberDeathSounds(unit)
     end
     local hasRole = role ~= nil
 
-    if matchesMode(CritLogForeverDB.DpsDetectionMode,
-        hasRole and CritLog.Filters.isAssignedDps(role), inRoster("dps")) then
-        CritLog:PlaySound(CritLog.Constants.sounds.dpsDeath)
+    local roles = { dps = "dpsDeath", tank = "tankDeath", heal = "healDeath" }
+    local modes = {
+        dps = CritLogForeverDB.DpsDetectionMode,
+        tank = CritLogForeverDB.TankDetectionMode,
+        heal = CritLogForeverDB.HealDetectionMode,
+    }
+    local roleMatch = {
+        dps = hasRole and CritLog.Filters.isAssignedDps(role),
+        tank = hasRole and CritLog.Filters.isAssignedTank(role),
+        heal = hasRole and CritLog.Filters.isAssignedHealer(role),
+    }
+
+    local chosen, details = {}, {}
+    for _, kind in ipairs({ "dps", "tank", "heal" }) do
+        local rosterMatch = inRoster(kind)
+        table.insert(details, string.format("%s[mode=%s role=%s roster=%s]",
+            kind, tostring(modes[kind]), tostring(roleMatch[kind]), tostring(rosterMatch)))
+        if matchesMode(modes[kind], roleMatch[kind], rosterMatch) then
+            table.insert(chosen, kind)
+            CritLog:PlaySound(CritLog.Constants.sounds[roles[kind]], "group death "..kind)
+        end
     end
-    if matchesMode(CritLogForeverDB.TankDetectionMode,
-        hasRole and CritLog.Filters.isAssignedTank(role), inRoster("tank")) then
-        CritLog:PlaySound(CritLog.Constants.sounds.tankDeath)
-    end
-    if matchesMode(CritLogForeverDB.HealDetectionMode,
-        hasRole and CritLog.Filters.isAssignedHealer(role), inRoster("heal")) then
-        CritLog:PlaySound(CritLog.Constants.sounds.healDeath)
-    end
+
+    CritLog.Debug.Log("DEATH", "group death unit=%s name=%s role=%s %s sound=%s", unit, name, role,
+        table.concat(details, " "),
+        #chosen > 0 and table.concat(chosen, ",") or "none (no detection mode matched)")
 end
 
 -- Re-reads every member without playing anything (roster change, loading
 -- screen). Members who left are dropped.
 function CritLog.Deaths.Baseline()
     deadByGUID = {}
+    feigningByGUID = {}
     forEachGroupUnit(function(unit)
         local guid = unitGUID(unit)
         local playerGUID = unitGUID("player")
@@ -117,20 +135,28 @@ function CritLog.Deaths.OnUnitChanged(unit)
     if not guid or not playerGUID or guid == playerGUID then
         return
     end
-    local dead = isDead(unit)
+    local dead, reason = isDead(unit)
     if dead == nil then
         return
     end
     local previous = deadByGUID[guid]
     deadByGUID[guid] = dead
+    local feigning = reason == "feign"
+    if feigning and not feigningByGUID[guid] and previous == false then
+        CritLog.Debug.Log("DEATH", "ignored unit=%s name=%s reason=%s", unit, UnitName(unit), "feign death")
+    end
+    feigningByGUID[guid] = feigning or nil
     if dead and previous == false then
         playMemberDeathSounds(unit)
+    elseif dead and previous == nil then
+        CritLog.Debug.Log("DEATH", "ignored unit=%s name=%s reason=%s", unit, UnitName(unit), "no alive baseline")
     end
 end
 
 function CritLog.Deaths.OnPlayerDead()
+    CritLog.Debug.Log("DEATH", "player dead soundFlag=%s", CritLogForeverDB.PlayerSoundFlag)
     if CritLogForeverDB.PlayerSoundFlag then
-        CritLog:PlaySound(CritLog.Constants.sounds.playerDeath)
+        CritLog:PlaySound(CritLog.Constants.sounds.playerDeath, "player death")
     end
 end
 
@@ -139,6 +165,6 @@ function CritLog.Deaths.OnEncounterEnd(success)
         return
     end
     if success == 1 and CritLogForeverDB.BossSoundFlag then
-        CritLog:PlaySound(CritLog.Constants.sounds.bossDeath)
+        CritLog:PlaySound(CritLog.Constants.sounds.bossDeath, "boss kill")
     end
 end

@@ -5,8 +5,8 @@
 The catalog contains **30 files**, totaling approximately **1.6 MB**. The
 aura-related sounds (Bloodlust, Innervate, Mana Tide, Power Infusion,
 Blessing of Protection, Divine Intervention, Soulstone, Drums of Battle,
-Pain Suppression, Hymn of Hope, Evocation, Mage Table, Healthstone) and the
-extreme-hit sound need the combat log and are not available on WoW Forever.
+Pain Suppression, Hymn of Hope, Evocation, Mage Table, Healthstone) need
+the combat log and are not available on WoW Forever.
 See [ROADMAP.md](ROADMAP.md) for what's still outstanding.
 
 Sounds are normalized with `scripts/normalize-sounds.sh`: two-pass EBU R128
@@ -19,9 +19,9 @@ nominal ~160 kbps. Duration and bitrate values below come from `ffprobe`.
 
 | Logical function | Filename | Trigger |
 | --- | --- | --- |
-| Crit/highscore | `at_bam_babam.mp3` | Crit on the target (`/clf allcrits`) or new fight highscore |
+| Crit | `at_bam_babam.mp3` | Crit on the target (`/clf allcrits`) |
+| New highscore | `Xtreme.mp3` | New fight highscore, once per scan (`/clf hssound`) |
 | Ready check | `Ready.mp3` | `READY_CHECK` |
-| Extreme hit | `Xtreme.mp3` | Not available in WoW Forever (needs the combat log) |
 | Mana Tide | `Manatide.mp3` | Party/raid member summons Mana Tide Totem (not available in WoW Forever) |
 | Bloodlust | `Bloodlust.mp3` | Player receives Bloodlust/Heroism (not available in WoW Forever) |
 | Innervate | `Innervate.mp3` | Player receives Innervate (not available in WoW Forever) |
@@ -58,7 +58,7 @@ complete trigger conditions.
 | File | Duration | Bitrate | Size | Used by |
 | --- | ---: | ---: | ---: | --- |
 | `Angels.mp3` | 5 s | 129 kbps | 86,995 B | healer death |
-| `at_bam_babam.mp3` | 1 s | 134 kbps | 17,597 B | crit/highscore |
+| `at_bam_babam.mp3` | 1 s | 134 kbps | 17,597 B | crit |
 | `Bloodlust.mp3` | 3 s | 130 kbps | 56,133 B | Bloodlust/Heroism |
 | `Bubble.mp3` | 2 s | 134 kbps | 26,467 B | Blessing of Protection |
 | `divineInt.mp3` | 4 s | 129 kbps | 67,357 B | Divine Intervention |
@@ -86,4 +86,4 @@ complete trigger conditions.
 | `Toni.mp3` | 2 s | 131 kbps | 37,334 B | player death |
 | `wilhelm.ogg` | 1 s | 72 kbps | 10,861 B | Damage Dealer death |
 | `wipe.mp3` | 10 s | 128 kbps | 163,883 B | wipe chat phrase |
-| `Xtreme.mp3` | 3 s | 130 kbps | 43,092 B | extreme hit (not available in WoW Forever) |
+| `Xtreme.mp3` | 3 s | 130 kbps | 43,092 B | new highscore |

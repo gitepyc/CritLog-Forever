@@ -59,6 +59,7 @@ local function showSplash(event, amount)
         frame.text:SetTextColor(1, 0.35, 0.1)
     end
     if not pcall(frame.text.SetFormattedText, frame.text, "CRIT %s", amount) then
+        CritLog.Debug.Log("ERR", "splash amount format failed, using fallback text")
         frame.text:SetText("CRIT!")
     end
     frame.fade:Stop()
@@ -85,13 +86,19 @@ function CritLog:UNIT_COMBAT(unit, event, flagText, amount)
     local targetGUID = UnitGUID("target")
     local playerGUID = UnitGUID("player")
     if isSecret(targetGUID) or isSecret(playerGUID) or targetGUID == playerGUID then
+        CritLog.Debug.Log("UC", "crit ignored unit=%s event=%s flag=%s counted=false reason=%s",
+            unit, event, flagText, isSecret(targetGUID) and "secret target guid" or "self target")
         return
     end
 
     CritLog.UnitCombat.fightCrits = CritLog.UnitCombat.fightCrits + 1
 
+    CritLog.Debug.Log("UC", "crit unit=%s event=%s flag=%s counted=true fightCrits=%d sound=%s splash=%s",
+        unit, event, flagText, CritLog.UnitCombat.fightCrits,
+        CritLogForeverDB.AllCritFlag, CritLogForeverDB.CritSplashFlag)
+
     if CritLogForeverDB.AllCritFlag then
-        self:PlayCritSound()
+        self:PlayCritSound("crit on target")
     end
     if CritLogForeverDB.CritSplashFlag then
         showSplash(event, amount)

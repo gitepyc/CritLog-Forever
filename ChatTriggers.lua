@@ -11,11 +11,13 @@ function CritLog:CHAT_MSG_RAID_LEADER(message)
     local lowerMessage = string.lower(message)
 
     if tContains(self.Constants.chatTriggers.raidEnd, lowerMessage) then
-        self:PlaySound(self.Constants.sounds.raidEnd)
+        self.Debug.Log("CHAT", "trigger matched trigger=%s", "raidEnd")
+        self:PlaySound(self.Constants.sounds.raidEnd, "chat raidEnd")
     end
 
     if tContains(self.Constants.chatTriggers.wipe, lowerMessage) then
-        self:PlaySound(self.Constants.sounds.wipe)
+        self.Debug.Log("CHAT", "trigger matched trigger=%s", "wipe")
+        self:PlaySound(self.Constants.sounds.wipe, "chat wipe")
     end
 end
 
@@ -30,7 +32,8 @@ local function handleGambleMessage(message)
     end
 
     if string.find(message, CritLog.Constants.chatTriggers.gamble, 1, true) then
-        CritLog:PlaySound(CritLog.Constants.sounds.lottery)
+        CritLog.Debug.Log("CHAT", "trigger matched trigger=%s", "gamble")
+        CritLog:PlaySound(CritLog.Constants.sounds.lottery, "chat gamble")
     end
 end
 
@@ -70,6 +73,7 @@ function CritLog:CHAT_MSG_SYSTEM(message)
 
     local soundKey = CritLog.Filters.classifyRoll(tonumber(rollResult), tonumber(rollMin), tonumber(rollMax))
     if soundKey then
-        self:PlaySound(self.Constants.sounds[soundKey])
+        self.Debug.Log("CHAT", "trigger matched trigger=%s band=%s", "roll", soundKey)
+        self:PlaySound(self.Constants.sounds[soundKey], "chat roll")
     end
 end

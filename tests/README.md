@@ -49,12 +49,16 @@ Use [docs/BEHAVIOR.md](../docs/BEHAVIOR.md) as the checklist. Before
 merging a behavior-affecting change:
 
 1. Load a character on WoW Forever (see `## Interface` in
-   `CritLogForever.toc`) with the built-in damage meter enabled.
+   `CritLogForever.toc`) with the built-in damage meter enabled. Enable
+   `/clf debug` for every test run: the debug log (`CritLogForeverLog`,
+   see docs/BEHAVIOR.md) records what the addon saw and did without
+   any chat output. Attach the lines from the SavedVariables file to the
+   test notes.
 2. `/reload` and confirm `CritLogForeverDB` keeps its settings and
    records.
 3. Fight a few mobs: after leaving combat, plain `/clf` should print the
-   #1 entry per category; a new #1 prints a highscore line and plays the
-   crit sound.
+   #1 entry per category; a new #1 prints a highscore line and plays
+   `Xtreme.mp3` (`/clf hssound`).
 4. With `/clf allcrits` and `/clf splash`, crits on the target play the
    sound and show the splash.
 5. Kill a dungeon boss: fight summary line, boss sound with `/clf boss`,

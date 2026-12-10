@@ -30,6 +30,7 @@ local DEFAULTS = {
     BossSoundFlag = false,
     BossKillFlag = true,
     XtremeSoundFlag = false,
+    HighscoreSoundFlag = true,
     LevelFilterFlag = true,
     LevelDiffThreshold = 9,
     DebugFlag = false,
@@ -162,6 +163,10 @@ end
 -- highest) - for discarding one false positive without touching the rest.
 function CritLog:RemoveRecordEntry(kind, index)
     local entry = table.remove(CritLogForeverDB.records[kind], index)
+    if entry then
+        CritLog.Debug.Log("REC", "deleted kind=%s index=%d amount=%s fight=%s",
+            kind, index, entry.amount, entry.target)
+    end
     if entry and CritLog.DamageMeter then
         CritLog.DamageMeter.Dismiss(kind, entry.session)
     end
@@ -172,6 +177,7 @@ end
 -- and the main panel's per-category Reset button. Individual-entry
 -- removal is RemoveRecordEntry above.
 function CritLog:ResetRecord(kind)
+    CritLog.Debug.Log("REC", "category reset kind=%s entries=%d", kind, #CritLogForeverDB.records[kind])
     CritLogForeverDB.records[kind] = {}
     if CritLog.DamageMeter then
         CritLog.DamageMeter.DismissAllSeen(kind)

@@ -9,14 +9,14 @@ local _, CritLog = ...
 -- RollSoundFlag row instead of grouped with the Aura/Death Sounds
 -- buttons at the very end.
 local SOUND_CHECKBOXES_TOP = {
-    { field = "SoundFlag", label = "Highscore sound (BÄM)", sound = "crit",
-      hint = "Plays on a new fight highscore." },
+    { field = "SoundFlag", label = "Crit sound (BAM)", sound = "crit",
+      hint = "The BAM sound played for crits on your target when \"Sound for all crits\" is on." },
     { field = "AllCritFlag", label = "Sound for all crits",
       hint = "Plays on every crit on your target, not just new highscores. In a group this includes other players' crits on it." },
     { field = "WhiteHitFlag", needsCombatLog = true, label = "Sound for white hit crits",
       hint = "White-hit highscores need this; ability crits don't." },
-    { field = "XtremeSoundFlag", needsCombatLog = true, label = "Xtreme damage sound", sound = "xtremeDamage",
-      hint = "Extra sound when a hit deals over 9000 damage." },
+    { field = "HighscoreSoundFlag", label = "New highscore sound", sound = "highscore",
+      hint = "Plays once after a fight that sets a new highscore." },
     { field = "ReadySoundFlag", label = "Ready check sound", sound = "readyCheck",
       hint = "Plays when a ready check starts." },
     { field = "GambleSoundFlag", label = "Lottery sound", sound = "lottery",

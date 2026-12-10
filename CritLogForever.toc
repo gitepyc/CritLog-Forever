@@ -7,9 +7,11 @@
 ## IconTexture: Interface\AddOns\CritLogForever\media\icon.png
 ## OptionalDeps: Titan
 
+## SavedVariables: CritLogForeverLog
 ## SavedVariablesPerCharacter: CritLogForeverDB
 
 CritLog.lua
+Core/Debug.lua
 Core/Constants.lua
 Core/Filters.lua
 Core/Records.lua

@@ -21,11 +21,11 @@ CritLog.Constants = {
     -- boss encounter sessions. `colorScale` stretches the amount color
     -- thresholds (Core/Records.lua's amountColor) to the category's range.
     recordKinds = {
-        damage = { label = "Fight damage", hasName = true, meterType = "DamageDone",
+        damage = { label = "Fight damage", meterType = "DamageDone",
                    field = "totalAmount", colorScale = 10 },
-        bossDps = { label = "Boss DPS", hasName = true, meterType = "DamageDone",
+        bossDps = { label = "Boss DPS", meterType = "DamageDone",
                     field = "amountPerSecond", bossOnly = true, colorScale = 0.1 },
-        heal = { label = "Fight healing", hasName = true, meterType = "HealingDone",
+        heal = { label = "Fight healing", meterType = "HealingDone",
                  field = "totalAmount", colorScale = 10 },
     },
     -- Fixed display order for the categories above - recordKinds and
@@ -54,7 +54,7 @@ CritLog.Constants = {
     maxDisplayEntries = 5,
     sounds = {
         crit = "at_bam_babam.mp3",
-        xtremeDamage = "Xtreme.mp3",
+        highscore = "Xtreme.mp3",
         dpsDeath = "wilhelm.ogg",
         playerDeath = "Toni.mp3",
         bossDeath = "FFX.mp3",
@@ -119,15 +119,17 @@ CritLog.Constants = {
         { cmd = "/clf options (or /clf opt)", desc = "opens/closes the options panel" },
         { cmd = "/clf config", desc = "prints current settings" },
         { cmd = "/clf help", desc = "lists this" },
-        { cmd = "/clf debug", desc = "diagnostic chat output for troubleshooting (off by default)" },
+        { cmd = "/clf debug", desc = "writes a debug log to the CritLogForeverLog SavedVariable (off by default)" },
+        { cmd = "/clf debug clear", desc = "empties the debug log" },
     },
     -- Order matches UI/SoundPanel.lua's row order. /clf mute stays first:
     -- it's the master switch for everything below, even though its own
     -- checkbox lives on the main options panel, not here.
     helpSounds = {
         { cmd = "/clf mute", desc = "master sound switch, overrides everything below (on by default)" },
-        { cmd = "/clf sound", desc = "sound on a new fight highscore (the \"BÄM\" sound) (on by default)" },
-        { cmd = "/clf allcrits", desc = "plays the BÄM sound on every crit on your target, not just new highscores (off by default)" },
+        { cmd = "/clf sound", desc = "enables the \"BAM\" crit sound, which plays on crits when /clf allcrits is on (on by default)" },
+        { cmd = "/clf hssound", desc = "sound on a new fight highscore (on by default)" },
+        { cmd = "/clf allcrits", desc = "plays the BAM sound on every crit on your target, not just new highscores (off by default)" },
         { cmd = "/clf ready", desc = "sound when a ready check starts (on by default)" },
         { cmd = "/clf gamble", desc = "lottery sound (CrossGambling raid/party/guild chat trigger) (on by default)" },
         { cmd = "/clf roll", desc = "master switch for the 6 roll-result sounds (1, 69, 100, and three percentage bands) - see the Roll Sounds panel for each one individually (on by default)" },

@@ -23,8 +23,8 @@ local MASTER_SOUND_CHECKBOX = {
 -- troubleshooting and shouldn't sit at the same visual weight as the
 -- options above.
 local DEBUG_CHECKBOX = {
-    { field = "DebugFlag", label = "Debug mode (diagnostic chat output)", indent = true,
-      hint = "Prints diagnostic chat messages for troubleshooting." },
+    { field = "DebugFlag", label = "Debug log", indent = true,
+      hint = "Writes a debug log to the CritLogForeverLog SavedVariable for troubleshooting (/clf debug clear empties it)." },
 }
 
 -- Fixed display order for the highscore categories, shared with
@@ -287,11 +287,11 @@ end
 -- Fixed x-offsets (from the panel's left edge) for the table columns,
 -- shared by both the column header row and every data row so values line
 -- up underneath their header regardless of text length.
-local COLUMN_X = { rank = 14, amount = 50, ability = 110, target = 250 }
+local COLUMN_X = { rank = 14, amount = 50, target = 130 }
 
 local function createColumnHeaderRow(f)
     local labels = {}
-    for column, text in pairs({ rank = "#", amount = "Amount", ability = "Top spell", target = "Fight" }) do
+    for column, text in pairs({ rank = "#", amount = "Amount", target = "Fight" }) do
         local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         label:SetText(text)
         labels[column] = label
@@ -340,11 +340,9 @@ local function getOrCreateHighscoreRow(f, kind, index)
         row = {
             rankText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"),
             amountText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"),
-            abilityText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"),
             targetText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"),
             deleteButton = createDeleteEntryButton(f, kind, index),
         }
-        attachCellTooltip(f, row.abilityText, row, "abilityFullText")
         attachCellTooltip(f, row.targetText, row, "targetFullText")
         f.rowPool[kind][index] = row
     end
@@ -397,10 +395,8 @@ local function layoutHighscoreList(f)
             if not entry then
                 row.rankText:SetText(Records.colored(Records.NORMAL_COLOR, "No record yet"))
                 row.amountText:Hide()
-                row.abilityText:Hide()
                 row.targetText:Hide()
                 row.deleteButton:Hide()
-                row.abilityFullText = nil
                 row.targetFullText = nil
             else
                 row.rankText:SetText(Records.colored(Records.NORMAL_COLOR, index.."."))
@@ -414,11 +410,6 @@ local function layoutHighscoreList(f)
                 local path, size = row.amountText:GetFont()
                 row.amountText:SetFont(path, size, Records.isExtremeAmount(entry.amount, Records.scaleFor(kind)) and "THICKOUTLINE" or "")
                 row.amountText:Show()
-
-                row.abilityText:SetPoint("TOPLEFT", row.rankText, "TOPLEFT", COLUMN_X.ability - COLUMN_X.rank, 0)
-                row.abilityText:SetText(Records.colored(Records.SPELL_COLOR, entry.name or "-"))
-                row.abilityFullText = entry.name or "-"
-                row.abilityText:Show()
 
                 row.targetText:SetPoint("TOPLEFT", row.rankText, "TOPLEFT", COLUMN_X.target - COLUMN_X.rank, 0)
                 row.targetText:SetText(Records.colored(Records.TARGET_COLOR, entry.target))

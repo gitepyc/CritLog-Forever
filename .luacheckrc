@@ -19,6 +19,9 @@ stds.wow = {
         "GetNumGroupMembers",
         "GetNumSubgroupMembers",
         "InCombatLockdown",
+        "IsInInstance", -- Core/Debug.lua: log line context
+        "time", -- Core/Debug.lua: log line timestamps
+        "date",
         "tContains",
         -- Core/DamageMeter.lua: fight highscores from the damage meter
         "C_DamageMeter",
@@ -95,6 +98,8 @@ globals = {
     -- SavedVariables, written by every module. The addon namespace itself
     -- is the private `...` table, not a global.
     "CritLogForeverDB",
+    -- Account-wide SavedVariables: the debug log (Core/Debug.lua).
+    "CritLogForeverLog",
     -- UI/TitanButton.lua: registry.buttonTextFunction/tooltipTextFunction
     -- must be global function name strings (Titan calls _G[name]()), not
     -- local functions or CritLog.* table fields - see the reference
@@ -116,7 +121,7 @@ files["Commands.lua"] = {
 -- stub namespace.
 files["tests/spec/**"] = {
     std = "+busted",
-    globals = { "CritLogForeverDB" },
+    globals = { "CritLogForeverDB", "CritLogForeverLog" },
 }
 
 exclude_files = {

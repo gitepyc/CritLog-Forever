@@ -44,6 +44,7 @@ end
 local function printConfig()
     print("/clf mute: "..tostring(CritLogForeverDB.MasterSoundFlag))
     print("/clf sound: "..tostring(CritLogForeverDB.SoundFlag))
+    print("/clf hssound: "..tostring(CritLogForeverDB.HighscoreSoundFlag))
     print("/clf allcrits: "..tostring(CritLogForeverDB.AllCritFlag))
     print("/clf splash: "..tostring(CritLogForeverDB.CritSplashFlag))
     print("/clf summary: "..tostring(CritLogForeverDB.FightSummaryFlag))
@@ -108,6 +109,12 @@ function CritLog:PrintCritLogs(message)
         else
             print("CritLog Sounds Off")
         end
+    elseif command == "hssound" then
+        toggle(
+            "HighscoreSoundFlag",
+            "CritLog highscore sound On",
+            "CritLog highscore sound Off"
+        )
     elseif command == "allcrits" then
         CritLogForeverDB.AllCritFlag = not CritLogForeverDB.AllCritFlag
         if CritLogForeverDB.AllCritFlag then
@@ -166,9 +173,12 @@ function CritLog:PrintCritLogs(message)
     elseif command == "debug" then
         toggle(
             "DebugFlag",
-            "CritLog Debug Mode On",
-            "CritLog Debug Mode Off"
+            "CritLog debug log On",
+            "CritLog debug log Off"
         )
+    elseif command == "debug clear" then
+        CritLog.Debug.Clear()
+        print("CritLog debug log cleared")
     elseif command == "options" or command == "opt" then
         self:ShowOptions()
     elseif command == "help" then
