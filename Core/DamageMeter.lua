@@ -172,10 +172,12 @@ local function scanSessions()
                         target = session.name,
                         session = key,
                     }, CritLog.Constants.maxTrackedEntries)
+                    -- Only log what was stored: a value below the kept entries is
+                    -- rejected (rank nil) and already shows in the DM session line.
                     local rank = findEntry(list, key)
-                    if previousAmount == nil or amount > previousAmount then
-                        CritLog.Debug.Log("REC", "%s kind=%s amount=%d fight=%s rank=%s isNewTop=%s",
-                            previousAmount == nil and "inserted" or "updated",
+                    if rank and (previousAmount == nil or amount > previousAmount) then
+                        CritLog.Debug.Log("REC", (previousAmount == nil and "inserted" or "updated")
+                            .." kind=%s amount=%d fight=%s rank=%d isNewTop=%s",
                             kind, amount, session.name, rank, isNewTop)
                     end
                     if isNewTop then

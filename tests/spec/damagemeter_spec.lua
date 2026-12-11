@@ -3,7 +3,7 @@
 -- The highscore sound is stubbed as PlayHighscoreSound.
 local SECRET = setmetatable({}, { __tostring = function() return "secret" end })
 
-local ns, printed, sounds, timers, sessions, amounts, inCombat
+local ns, printed, sounds, timers, sessions, amounts, inCombat, logged
 
 local function setGlobal(name, value)
     _G[name] = value
@@ -11,7 +11,19 @@ end
 
 local function loadAddon()
     ns = {
-        Debug = { Log = function() end },
+        -- Renders arguments like Core/Debug.lua: strings quoted, other
+        -- non-numbers via tostring.
+        Debug = { Log = function(tag, fmt, ...)
+            local args = { ... }
+            for i = 1, select("#", ...) do
+                if type(args[i]) == "string" then
+                    args[i] = string.format("%q", args[i])
+                elseif type(args[i]) ~= "number" then
+                    args[i] = tostring(args[i])
+                end
+            end
+            table.insert(logged, tag.." "..string.format(fmt, unpack(args, 1, select("#", ...))))
+        end },
         RefreshTitanPanelButton = function() end,
         PlayHighscoreSound = function() sounds = sounds + 1 end,
         version = "test",
@@ -29,7 +41,7 @@ local function addSession(id, name, values)
 end
 
 local function resetState()
-    printed, sounds, timers, sessions, amounts, inCombat = {}, 0, {}, {}, {}, false
+    printed, sounds, timers, sessions, amounts, inCombat, logged = {}, 0, {}, {}, {}, false, {}
     setGlobal("CritLogForeverDB", { dmEpoch = 1, records = { damage = {}, bossDps = {}, heal = {} } })
     setGlobal("print", function(text) table.insert(printed, text) end)
     setGlobal("issecretvalue", function(value) return value == SECRET end)
@@ -172,6 +184,41 @@ describe("DamageMeter scan", function()
         ns.DamageMeter.OnCombatStart()
         table.remove(timers, 1)()
         assert.are.same({}, ids("damage"))
+    end)
+end)
+
+describe("DamageMeter REC log", function()
+    before_each(resetState)
+
+    local function recLines()
+        local result = {}
+        for _, line in ipairs(logged) do
+            if line:sub(1, 4) == "REC " then
+                table.insert(result, line)
+            end
+        end
+        return result
+    end
+
+    it("logs a stored entry once and nothing on a rescan", function()
+        addSession(1, "Ragnaros", { damage = 500 })
+        readAll()
+        assert.are.same({ 'REC inserted kind="damage" amount=500 fight="Ragnaros" rank=1 isNewTop=true' }, recLines())
+        logged = {}
+        readAll()
+        assert.are.same({}, recLines())
+    end)
+
+    it("does not log a value that is too low to be kept", function()
+        for id = 1, ns.Constants.maxTrackedEntries do
+            addSession(id, "Mob", { damage = 1000 + id })
+        end
+        readAll()
+        logged = {}
+        addSession(99, "Weak mob", { damage = 5 })
+        readAll()
+        readAll()
+        assert.are.same({}, recLines())
     end)
 end)
 
