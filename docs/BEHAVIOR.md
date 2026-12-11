@@ -79,6 +79,10 @@ crit flag is readable, the amount is secret.
 | `CRITICAL` on `WOUND` or `HEAL`, target is not the player | Counted for the fight summary. | `at_bam_babam.mp3` with `/clf allcrits` (and `/clf sound`). |
 | Same, `/clf splash` enabled | Shows a `CRIT <amount>` splash (green for heals) that fades out. | None. |
 
+Targeting yourself is detected by comparing the target's GUID with the
+player's. In instances the target's GUID is secret; a secret target GUID
+is never the player, so the crit counts.
+
 `UNIT_COMBAT` reports every crit on the target, not only the player's:
 in a group, other players' crits count too. Crits on mobs other than the
 target are not seen.

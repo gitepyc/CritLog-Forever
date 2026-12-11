@@ -82,19 +82,29 @@ function CritLog:UNIT_COMBAT(unit, event, flagText, amount)
     if flagText ~= "CRITICAL" or (event ~= "WOUND" and event ~= "HEAL") then
         return
     end
-    -- Targeting yourself turns "target" into damage/heals you receive.
+    -- Targeting yourself turns "target" into damage/heals you receive. In
+    -- instances the target's GUID is secret; the player's own GUID is not,
+    -- so a secret target GUID means the target is someone else.
     local targetGUID = UnitGUID("target")
-    local playerGUID = UnitGUID("player")
-    if isSecret(targetGUID) or isSecret(playerGUID) or targetGUID == playerGUID then
-        CritLog.Debug.Log("UC", "crit ignored unit=%s event=%s flag=%s counted=false reason=%s",
-            unit, event, flagText, isSecret(targetGUID) and "secret target guid" or "self target")
-        return
+    if not isSecret(targetGUID) then
+        local playerGUID = UnitGUID("player")
+        local reason
+        if isSecret(playerGUID) then
+            reason = "secret player guid"
+        elseif targetGUID == playerGUID then
+            reason = "self target"
+        end
+        if reason then
+            CritLog.Debug.Log("UC", "crit ignored unit=%s event=%s flag=%s counted=false reason=%s",
+                unit, event, flagText, reason)
+            return
+        end
     end
 
     CritLog.UnitCombat.fightCrits = CritLog.UnitCombat.fightCrits + 1
 
-    CritLog.Debug.Log("UC", "crit unit=%s event=%s flag=%s counted=true fightCrits=%d sound=%s splash=%s",
-        unit, event, flagText, CritLog.UnitCombat.fightCrits,
+    CritLog.Debug.Log("UC", "crit unit=%s event=%s flag=%s targetGuid=%s counted=true fightCrits=%d sound=%s splash=%s",
+        unit, event, flagText, isSecret(targetGUID) and "secret" or "readable", CritLog.UnitCombat.fightCrits,
         CritLogForeverDB.AllCritFlag, CritLogForeverDB.CritSplashFlag)
 
     if CritLogForeverDB.AllCritFlag then
