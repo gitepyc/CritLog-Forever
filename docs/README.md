@@ -22,6 +22,7 @@ uses the Midnight addon API:
 | --- | --- |
 | [Behavior and triggers](BEHAVIOR.md) | Which event and condition cause which state change or sound. |
 | [Sound catalog](SOUNDS.md) | Every audio file and its code usage. |
+| [API limits](API_LIMITS.md) | What works, what needs a workaround, what is impossible. |
 | [Roadmap](ROADMAP.md) | Open items. |
 | [Project README](../README.md) | Installation, commands, layout. |
 

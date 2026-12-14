@@ -119,7 +119,7 @@ Single highscore entries can be deleted, and the list posted to chat, under
 ├── ChatTriggers.lua      # Chat trigger handling (lottery, rolls, raid-leader phrases)
 ├── Commands.lua          # Slash commands and chat output
 ├── Events.lua            # Event registration and dispatch
-├── docs/                 # Behavior, sound catalog, roadmap
+├── docs/                 # Behavior, sound catalog, API limits, roadmap
 ├── tests/                # busted specs and the lint/test container
 ├── scripts/              # lint.sh, release and sound tooling
 ├── .github/workflows/    # Lint/test and release workflows (GitHub and Forgejo)
@@ -160,6 +160,7 @@ messages; they start after the last commit of the original CritLog. See
 
 - [docs/BEHAVIOR.md](docs/BEHAVIOR.md) - every trigger, condition and sound
 - [docs/SOUNDS.md](docs/SOUNDS.md) - sound catalog
+- [docs/API_LIMITS.md](docs/API_LIMITS.md) - what the WoW Forever API allows, with workarounds
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open items in priority order
 - [tests/README.md](tests/README.md) - automated checks and in-game checklist
 - [CHANGELOG.md](CHANGELOG.md) - release history
